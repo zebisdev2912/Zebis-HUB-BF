@@ -26,12 +26,68 @@ local C = {
     bg     = Color3.fromRGB(34, 34, 37),
     side   = Color3.fromRGB(42, 42, 46),
     panel  = Color3.fromRGB(52, 52, 57),
-    line   = Color3.fromRGB(80, 80, 86),
-    accent = Color3.fromRGB(214, 48, 60),
+    line   = Color3.fromRGB(72, 74, 82),
+    accent = Color3.fromRGB(220, 48, 62),
     text   = Color3.fromRGB(238, 238, 240),
-    dim    = Color3.fromRGB(160, 160, 166),
+    dim    = Color3.fromRGB(160, 162, 170),
 }
 local TOGGLE_KEY = Enum.KeyCode.RightShift
+
+-- URL logo trực tiếp trên GitHub repo (thử lần lượt assets/logo.png và logo.png)
+local LOGO_URLS = {
+    "https://raw.githubusercontent.com/zebisdev2912/Zebis-HUB-BF/main/assets/logo.png",
+    "https://raw.githubusercontent.com/zebisdev2912/Zebis-HUB-BF/main/logo.png",
+}
+local LOGO_LOCAL_PATH = "ZebisHUB/logo.png"
+
+local function ensureDir(filePath)
+    if not makefolder then return end
+    local folder = filePath:match("^(.+)/[^/]+$")
+    if folder and folder ~= "" then
+        pcall(makefolder, folder)
+    end
+end
+
+local function downloadLogoToWorkspace()
+    if not writefile then return false end
+    ensureDir(LOGO_LOCAL_PATH)
+    for _, url in ipairs(LOGO_URLS) do
+        local okReq, body = pcall(function()
+            return game:HttpGet(url)
+        end)
+        if okReq and type(body) == "string" and #body > 0 and not body:match("^404:") then
+            local okWrite = pcall(writefile, LOGO_LOCAL_PATH, body)
+            if okWrite then
+                return true
+            end
+        end
+    end
+    return false
+end
+
+local function resolveLogoAsset()
+    local getAsset = getcustomasset or getsynasset
+    if not getAsset then return nil end
+
+    local exists = false
+    if isfile then
+        local ok, res = pcall(isfile, LOGO_LOCAL_PATH)
+        exists = ok and res and true or false
+    end
+
+    if not exists then
+        exists = downloadLogoToWorkspace()
+    end
+
+    if exists then
+        local okAsset, assetId = pcall(getAsset, LOGO_LOCAL_PATH)
+        if okAsset and assetId and assetId ~= "" then
+            return assetId
+        end
+    end
+
+    return nil
+end
 
 local function new(class, props, parent)
     local o = Instance.new(class)
@@ -69,16 +125,10 @@ local VI = {
     ["Auto level farm"]="Tự động làm nhiệm vụ cày cấp", ["Farm Nearest"]="Cày quái gần nhất", ["Auto Next Island"]="Tự chuyển đảo theo cấp", ["Quest"]="Nhiệm vụ", ["Height offset"]="Độ cao khi đứng trên quái", ["Bring mob"]="Gom quái về một chỗ", ["Auto attack (mobs)"]="Tự tấn công quái", ["Attack range"]="Phạm vi tấn công", ["Auto equip"]="Tự chọn trang bị", ["Auto equip on"]="Bật tự trang bị", ["BOSS"]="TRÙM", ["Boss"]="Chọn Boss", ["Farm Boss"]="Tự săn Boss", ["Auto Saber"]="Tự làm nhiệm vụ Saber", ["MATERIALS"]="NGUYÊN LIỆU", ["Material"]="Nguyên liệu", ["Material Farm"]="Tự cày nguyên liệu", ["STATS"]="CHỈ SỐ", ["Stat"]="Chỉ số cần cộng", ["Amount"]="Số điểm mỗi lần", ["Auto add points"]="Tự cộng điểm",
     ["Fruit ESP"]="Hiển thị trái trên bản đồ", ["Grab Fruit"]="Nhặt trái gần nhất", ["Fruit Store"]="Tự cất trái vào kho", ["DEALER"]="NGƯỜI BÁN TRÁI", ["Fruit snipe"]="Tự mua trái đã chọn", ["Auto Random Fruit"]="Tự quay trái ngẫu nhiên", ["Fruit stock"]="Xem trái đang bán", ["Awaken all abilities"]="Thức tỉnh toàn bộ kỹ năng", ["Awaken menu"]="Mở menu thức tỉnh", ["CHESTS"]="RƯƠNG", ["Chest ESP"]="Hiển thị rương", ["Auto collect chests"]="Tự nhặt rương",
     ["SWORDS"]="KIẾM", ["GUNS"]="SÚNG TRONG GAME", ["FIGHTING STYLES"]="PHONG CÁCH CHIẾN ĐẤU", ["HAKI & MOVEMENT"]="HAKI VÀ DI CHUYỂN", ["ACCESSORIES"]="PHỤ KIỆN", ["LEGENDARY SWORD (random dealer)"]="KIẾM HUYỀN THOẠI (NGƯỜI BÁN NGẪU NHIÊN)", ["Legendary target"]="Kiếm cần mua", ["Buy now (if present)"]="Mua ngay nếu đang bán", ["Auto Buy Legendary Sword"]="Tự mua kiếm huyền thoại", ["SPECIAL SWORDS"]="KIẾM ĐẶC BIỆT", ["Auto Rengoku"]="Tự tìm Rengoku",
-    ["Raid element"]="Nguyên tố Raid", ["Check raid status"]="Kiểm tra trạng thái Raid", ["Raid: idle"]="Raid: đang chờ", ["SEA EVENTS"]="SỰ KIỆN BIỂN", ["Pull nearby levers / prompts"]="Tương tác vật thể ở gần", ["Claim Elite Hunter"]="Nhận nhiệm vụ Elite Hunter", ["Elite progress"]="Tiến độ Elite Hunter", ["Open Leviathan gate"]="Mở cổng Leviathan", ["Check V4 progress"]="Kiểm tra tiến độ V4", ["V4 trial teleport"]="Đến khu thử thách V4", ["Upgrade / Awaken race"]="Nâng cấp / thức tỉnh tộc", ["Reroll race"]="Đổi tộc", ["SPECIAL BOSSES"]="BOSS ĐẶC BIỆT", ["Spawn Cake Prince"]="Triệu hồi Cake Prince", ["Auto Cake Prince"]="Tự săn Cake Prince", ["Talk to Indra"]="Tương tác với Indra", ["Auto Rip Indra"]="Tự săn Rip Indra",
-    ["SCRIPT"]="THÔNG TIN SCRIPT", ["Sea"]="Biển", ["Version"]="Phiên bản", ["Executor"]="Trình chạy", ["Uptime"]="Thời gian hoạt động", ["Level"]="Cấp độ", ["Beli"]="Beli", ["Fragments"]="Mảnh", ["Race"]="Tộc", ["Fruit"]="Trái", ["Sword"]="Kiếm", ["Gun"]="Súng", ["Melee"]="Cận chiến",
-    ["Check raid status"]="Kiểm tra trạng thái Raid", ["Teleport to event"]="Dịch chuyển đến sự kiện",
-    ["Pull nearby levers / prompts"]="Kích hoạt tương tác gần", ["Server hop"]="Đổi máy chủ",
-    ["Claim Elite Hunter"]="Nhận nhiệm vụ Elite Hunter", ["Elite progress"]="Tiến độ Elite Hunter",
-    ["Open Leviathan gate"]="Mở cổng Leviathan", ["Check V4 progress"]="Kiểm tra tiến độ V4",
-    ["V4 trial teleport"]="Dịch chuyển đến thử thách V4", ["Upgrade / Awaken race"]="Nâng cấp / Thức tỉnh tộc",
-    ["Reroll race"]="Đổi tộc", ["Spawn Cake Prince"]="Triệu hồi Cake Prince",
-    ["Auto Cake Prince"]="Tự săn Cake Prince", ["Talk to Indra"]="Tương tác với Indra",
-    ["Auto Rip Indra"]="Tự săn Rip Indra", ["Check your player and script information"]="Xem thông tin nhân vật và script",
+    ["Check raid status"]="Kiểm tra trạng thái Raid", ["Raid: idle"]="Raid: đang chờ", ["Pull nearby levers / prompts"]="Tương tác vật thể ở gần", ["Claim Elite Hunter"]="Nhận nhiệm vụ Elite Hunter", ["Elite progress"]="Tiến độ Elite Hunter", ["Open Leviathan gate"]="Mở cổng Leviathan", ["Check V4 progress"]="Kiểm tra tiến độ V4", ["V4 trial teleport"]="Đến khu thử thách V4", ["Upgrade / Awaken race"]="Nâng cấp / thức tỉnh tộc", ["Reroll race"]="Đổi tộc", ["Spawn Cake Prince"]="Triệu hồi Cake Prince", ["Auto Cake Prince"]="Tự săn Cake Prince", ["Talk to Indra"]="Tương tác với Indra", ["Auto Rip Indra"]="Tự săn Rip Indra",
+    ["Sea"]="Biển", ["Version"]="Phiên bản", ["Executor"]="Trình chạy", ["Uptime"]="Thời gian hoạt động", ["Level"]="Cấp độ", ["Beli"]="Beli", ["Fragments"]="Mảnh", ["Race"]="Tộc", ["Fruit"]="Trái", ["Sword"]="Kiếm", ["Gun"]="Súng", ["Melee"]="Cận chiến",
+    ["Teleport to event"]="Dịch chuyển đến sự kiện", ["Server hop"]="Đổi máy chủ",
+    ["Check your player and script information"]="Xem thông tin nhân vật và script",
     ["Player and script info"]="Thông tin nhân vật và script", ["Level farm and quests"]="Tự làm nhiệm vụ và cày cấp",
     ["Combat, aura, aimbot, players"]="Chiến đấu và người chơi", ["Move, islands and waypoints"]="Đảo và điểm dịch chuyển",
     ["Sea travel and transitions"]="Di chuyển giữa các biển", ["Fruit ESP, collect and dealer"]="Tìm và quản lý trái ác quỷ",
@@ -98,87 +148,217 @@ function UI.build(Core)
     UI.gui, UI._core = gui, Core
     Core.onCleanup(function() gui:Destroy() end)
 
-    local root = new("Frame", {Name="Root", Size=UDim2.fromOffset(690, 456), Position=UDim2.fromScale(0.5,0.5), AnchorPoint=Vector2.new(0.5,0.5), BackgroundColor3=Color3.fromRGB(15,17,23), BorderSizePixel=0, ClipsDescendants=true}, gui)
-    corner(root, 14)
-    local stroke = new("UIStroke", {Color=Color3.fromRGB(120,35,48), Thickness=1.2, Transparency=0.15}, root)
-    local grad = new("UIGradient", {Color=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromRGB(22,24,33)),ColorSequenceKeypoint.new(1,Color3.fromRGB(12,14,19))}), Rotation=25}, root)
-    local header = new("Frame", {Name="Header", Size=UDim2.new(1,0,0,62), BackgroundColor3=Color3.fromRGB(21,23,31), BorderSizePixel=0}, root)
-    new("Frame", {BackgroundColor3=C.accent, BorderSizePixel=0, Size=UDim2.new(1,0,0,2), Position=UDim2.new(0,0,1,-2)}, header)
-    local mark = new("Frame", {BackgroundColor3=C.accent, Size=UDim2.fromOffset(38,38), Position=UDim2.fromOffset(15,12), BorderSizePixel=0}, header); corner(mark,11)
-    new("UIGradient", {Color=ColorSequence.new(Color3.fromRGB(255,91,105),Color3.fromRGB(132,20,39)), Rotation=45}, mark)
-    new("TextLabel", {Text="Z", Font=Enum.Font.GothamBlack, TextSize=25, TextColor3=Color3.new(1,1,1), BackgroundTransparency=1, Size=UDim2.fromScale(1,1)}, mark)
-    new("TextLabel", {Text="ZEBIS HUB", Font=Enum.Font.GothamBlack, TextSize=18, TextColor3=Color3.fromRGB(248,248,250), TextXAlignment=Enum.TextXAlignment.Left, BackgroundTransparency=1, Size=UDim2.new(0,260,0,23), Position=UDim2.fromOffset(63,10)}, header)
-    new("TextLabel", {Text="BLOX FRUITS  •  CONTROL CENTER", Font=Enum.Font.GothamMedium, TextSize=9, TextColor3=Color3.fromRGB(145,149,162), TextXAlignment=Enum.TextXAlignment.Left, BackgroundTransparency=1, Size=UDim2.new(0,280,0,15), Position=UDim2.fromOffset(64,34)}, header)
-    local status = new("TextLabel", {Text="●  ĐANG HOẠT ĐỘNG", Font=Enum.Font.GothamBold, TextSize=10, TextColor3=Color3.fromRGB(113,214,154), TextXAlignment=Enum.TextXAlignment.Right, BackgroundTransparency=1, Size=UDim2.fromOffset(150,20), Position=UDim2.new(1,-190,0,21)}, header)
-    local closeBtn = new("TextButton", {Text="×", Font=Enum.Font.GothamBold, TextSize=23, TextColor3=Color3.fromRGB(255,145,150), BackgroundColor3=Color3.fromRGB(48,25,32), BorderSizePixel=0, Size=UDim2.fromOffset(30,30), Position=UDim2.new(1,-43,0,16), AutoButtonColor=false}, header); corner(closeBtn,9)
+    local logoAsset = resolveLogoAsset()
 
-    local side = new("Frame", {Name="Side", Size=UDim2.new(0,174,1,-62), Position=UDim2.fromOffset(0,62), BackgroundColor3=Color3.fromRGB(18,20,27), BorderSizePixel=0}, root)
-    local searchWrap = new("Frame", {BackgroundColor3=Color3.fromRGB(30,33,43), BorderSizePixel=0, Size=UDim2.new(1,-20,0,34), Position=UDim2.fromOffset(10,12)}, side); corner(searchWrap,8)
-    new("TextLabel", {Text="⌕", Font=Enum.Font.GothamBold, TextSize=19, TextColor3=C.dim, BackgroundTransparency=1, Size=UDim2.fromOffset(24,30), Position=UDim2.fromOffset(5,1)}, searchWrap)
-    local search = new("TextBox", {PlaceholderText="Tìm chức năng...", Text="", ClearTextOnFocus=false, Font=Enum.Font.Gotham, TextSize=11, TextColor3=C.text, PlaceholderColor3=C.dim, BackgroundTransparency=1, TextXAlignment=Enum.TextXAlignment.Left, Size=UDim2.new(1,-34,1,0), Position=UDim2.fromOffset(30,0)}, searchWrap)
-    local tabList = new("ScrollingFrame", {BackgroundTransparency=1, BorderSizePixel=0, ScrollBarThickness=2, ScrollBarImageColor3=C.accent, Size=UDim2.new(1,0,1,-60), Position=UDim2.fromOffset(0,56), CanvasSize=UDim2.new(), AutomaticCanvasSize=Enum.AutomaticSize.Y}, side)
-    new("UIListLayout", {Padding=UDim.new(0,5), SortOrder=Enum.SortOrder.LayoutOrder}, tabList)
-    new("UIPadding", {PaddingLeft=UDim.new(0,9), PaddingRight=UDim.new(0,9), PaddingTop=UDim.new(0,4), PaddingBottom=UDim.new(0,8)}, tabList)
+    -- Kích thước menu thu gọn: 580 x 390
+    local WIN_W, WIN_H = 580, 390
+    local HEADER_H = 52
+    local SIDE_W = 148
+
+    local root = new("Frame", {
+        Name="Root", Size=UDim2.fromOffset(WIN_W, WIN_H), Position=UDim2.fromScale(0.5,0.5),
+        AnchorPoint=Vector2.new(0.5,0.5), BackgroundColor3=Color3.fromRGB(15,17,23),
+        BorderSizePixel=0, ClipsDescendants=true
+    }, gui)
+    corner(root, 12)
+    new("UIStroke", {Color=Color3.fromRGB(130,38,52), Thickness=1.3, Transparency=0.15}, root)
+    new("UIGradient", {Color=ColorSequence.new({
+        ColorSequenceKeypoint.new(0, Color3.fromRGB(22,24,33)),
+        ColorSequenceKeypoint.new(1, Color3.fromRGB(12,14,19))
+    }), Rotation=25}, root)
+
+    -- Header gọn gàng & tiêu đề chữ to nổi bật
+    local header = new("Frame", {Name="Header", Size=UDim2.new(1,0,0,HEADER_H), BackgroundColor3=Color3.fromRGB(20,22,30), BorderSizePixel=0}, root)
+    new("Frame", {BackgroundColor3=C.accent, BorderSizePixel=0, Size=UDim2.new(1,0,0,2), Position=UDim2.new(0,0,1,-2)}, header)
+
+    -- Khung logo nhỏ bên cạnh tiêu đề
+    local mark = new("Frame", {BackgroundColor3=C.accent, Size=UDim2.fromOffset(34,34), Position=UDim2.fromOffset(12,9), BorderSizePixel=0, ClipsDescendants=true}, header)
+    corner(mark, 9)
+    new("UIStroke", {Color=Color3.fromRGB(255,115,125), Thickness=1, Transparency=0.25}, mark)
+    if logoAsset then
+        new("ImageLabel", {
+            Image = logoAsset, BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Fit,
+            Size = UDim2.fromScale(1, 1)
+        }, mark)
+    else
+        new("UIGradient", {Color=ColorSequence.new(Color3.fromRGB(255,91,105),Color3.fromRGB(132,20,39)), Rotation=45}, mark)
+        new("TextLabel", {Text="Z", Font=Enum.Font.GothamBlack, TextSize=21, TextColor3=Color3.new(1,1,1), BackgroundTransparency=1, Size=UDim2.fromScale(1,1)}, mark)
+    end
+
+    -- Tiêu đề chữ to nổi bật (Gradient + UIStroke)
+    local titleLbl = new("TextLabel", {
+        Text="ZEBIS HUB", Font=Enum.Font.GothamBlack, TextSize=22,
+        TextColor3=Color3.fromRGB(255,255,255), TextXAlignment=Enum.TextXAlignment.Left,
+        BackgroundTransparency=1, Size=UDim2.new(0,220,0,24), Position=UDim2.fromOffset(54,6)
+    }, header)
+    new("UIGradient", {
+        Color = ColorSequence.new({
+            ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
+            ColorSequenceKeypoint.new(0.65, Color3.fromRGB(255, 210, 215)),
+            ColorSequenceKeypoint.new(1, Color3.fromRGB(240, 82, 96)),
+        }),
+        Rotation = 0
+    }, titleLbl)
+    new("UIStroke", {Color=Color3.fromRGB(90, 18, 28), Thickness=1.1, Transparency=0.35}, titleLbl)
+
+    -- Phụ đề nhỏ sắc nét dưới tiêu đề lớn
+    local subBadge = new("Frame", {
+        BackgroundColor3=Color3.fromRGB(36,24,30), BorderSizePixel=0,
+        Size=UDim2.fromOffset(172, 15), Position=UDim2.fromOffset(54, 31)
+    }, header)
+    corner(subBadge, 4)
+    new("TextLabel", {
+        Text="BLOX FRUITS  •  VIP EDITION", Font=Enum.Font.GothamBold, TextSize=8,
+        TextColor3=Color3.fromRGB(235,120,130), BackgroundTransparency=1,
+        Size=UDim2.fromScale(1,1)
+    }, subBadge)
+
+    -- Trạng thái hoạt động
+    new("TextLabel", {
+        Text="● ONLINE", Font=Enum.Font.GothamBold, TextSize=9,
+        TextColor3=Color3.fromRGB(113,214,154), TextXAlignment=Enum.TextXAlignment.Right,
+        BackgroundTransparency=1, Size=UDim2.fromOffset(80,18), Position=UDim2.new(1,-148,0,17)
+    }, header)
+
+    -- Nút thu gọn (-) & Nút tắt (×)
+    local minBtn = new("TextButton", {
+        Text="−", Font=Enum.Font.GothamBold, TextSize=19, TextColor3=C.text,
+        BackgroundColor3=Color3.fromRGB(34,37,48), BorderSizePixel=0,
+        Size=UDim2.fromOffset(26,26), Position=UDim2.new(1,-64,0,13), AutoButtonColor=false
+    }, header); corner(minBtn, 7)
+
+    local closeBtn = new("TextButton", {
+        Text="×", Font=Enum.Font.GothamBold, TextSize=20, TextColor3=Color3.fromRGB(255,145,150),
+        BackgroundColor3=Color3.fromRGB(52,25,33), BorderSizePixel=0,
+        Size=UDim2.fromOffset(26,26), Position=UDim2.new(1,-34,0,13), AutoButtonColor=false
+    }, header); corner(closeBtn, 7)
+
+    -- Sidebar thu gọn
+    local side = new("Frame", {Name="Side", Size=UDim2.new(0,SIDE_W,1,-HEADER_H), Position=UDim2.fromOffset(0,HEADER_H), BackgroundColor3=Color3.fromRGB(18,20,27), BorderSizePixel=0}, root)
+    local searchWrap = new("Frame", {BackgroundColor3=Color3.fromRGB(28,31,41), BorderSizePixel=0, Size=UDim2.new(1,-16,0,28), Position=UDim2.fromOffset(8,8)}, side); corner(searchWrap, 7)
+    new("TextLabel", {Text="⌕", Font=Enum.Font.GothamBold, TextSize=15, TextColor3=C.dim, BackgroundTransparency=1, Size=UDim2.fromOffset(20,26), Position=UDim2.fromOffset(4,0)}, searchWrap)
+    local search = new("TextBox", {PlaceholderText="Tìm chức năng...", Text="", ClearTextOnFocus=false, Font=Enum.Font.Gotham, TextSize=10, TextColor3=C.text, PlaceholderColor3=C.dim, BackgroundTransparency=1, TextXAlignment=Enum.TextXAlignment.Left, Size=UDim2.new(1,-26,1,0), Position=UDim2.fromOffset(24,0)}, searchWrap)
+    local tabList = new("ScrollingFrame", {BackgroundTransparency=1, BorderSizePixel=0, ScrollBarThickness=2, ScrollBarImageColor3=C.accent, Size=UDim2.new(1,0,1,-44), Position=UDim2.fromOffset(0,42), CanvasSize=UDim2.new(), AutomaticCanvasSize=Enum.AutomaticSize.Y}, side)
+    new("UIListLayout", {Padding=UDim.new(0,4), SortOrder=Enum.SortOrder.LayoutOrder}, tabList)
+    new("UIPadding", {PaddingLeft=UDim.new(0,8), PaddingRight=UDim.new(0,8), PaddingTop=UDim.new(0,2), PaddingBottom=UDim.new(0,6)}, tabList)
     UI._tabList = tabList
 
-    local content = new("Frame", {Name="Content", Size=UDim2.new(1,-174,1,-62), Position=UDim2.fromOffset(174,62), BackgroundTransparency=1}, root)
+    local content = new("Frame", {Name="Content", Size=UDim2.new(1,-SIDE_W,1,-HEADER_H), Position=UDim2.fromOffset(SIDE_W,HEADER_H), BackgroundTransparency=1}, root)
     UI._pages = content
     search:GetPropertyChangedSignal("Text"):Connect(function() UI._searchQ=search.Text:lower(); UI.refreshTabs() end)
 
+    -- Kéo thả cửa sổ chính qua Header
     local dragging, ds, sp
-    Core.track(header.InputBegan:Connect(function(i) if i.UserInputType==Enum.UserInputType.MouseButton1 or i.UserInputType==Enum.UserInputType.Touch then dragging,ds,sp=true,i.Position,root.Position end end))
-    Core.track(UIS.InputChanged:Connect(function(i) if dragging and (i.UserInputType==Enum.UserInputType.MouseMovement or i.UserInputType==Enum.UserInputType.Touch) then local d=i.Position-ds; root.Position=UDim2.new(sp.X.Scale,sp.X.Offset+d.X,sp.Y.Scale,sp.Y.Offset+d.Y) end end))
-    Core.track(UIS.InputEnded:Connect(function(i) if i.UserInputType==Enum.UserInputType.MouseButton1 or i.UserInputType==Enum.UserInputType.Touch then dragging=false end end))
-
-    -- Floating Zebis logo replaces the old collapsed horizontal bar.
-    local orb = new("TextButton", {Name="ZebisToggle", Text="Z", Font=Enum.Font.GothamBlack, TextSize=24, TextColor3=Color3.new(1,1,1), BackgroundColor3=C.accent, BorderSizePixel=0, Size=UDim2.fromOffset(52,52), Position=UDim2.new(1,-74,0.5,-26), Visible=false, AutoButtonColor=false, ZIndex=30}, gui)
-    corner(orb,18); new("UIStroke", {Color=Color3.fromRGB(255,130,140), Thickness=1.4, Transparency=0.15}, orb)
-    new("UIGradient", {Color=ColorSequence.new(Color3.fromRGB(255,82,99),Color3.fromRGB(115,15,34)), Rotation=45}, orb)
-    local minimized=false
-    local function setVisible(v)
-        minimized=not v
-        if v then
-            orb.Visible=false; root.Visible=true; root.Size=UDim2.fromOffset(660,430); root.BackgroundTransparency=0.15
-            tween(root,{Size=UDim2.fromOffset(690,456),BackgroundTransparency=0},0.22)
-        else
-            root.Visible=false; orb.Visible=true; orb.Size=UDim2.fromOffset(8,8)
-            tween(orb,{Size=UDim2.fromOffset(52,52)},0.2)
+    Core.track(header.InputBegan:Connect(function(i)
+        if i.UserInputType==Enum.UserInputType.MouseButton1 or i.UserInputType==Enum.UserInputType.Touch then
+            dragging, ds, sp = true, i.Position, root.Position
         end
+    end))
+    Core.track(UIS.InputChanged:Connect(function(i)
+        if dragging and (i.UserInputType==Enum.UserInputType.MouseMovement or i.UserInputType==Enum.UserInputType.Touch) then
+            local d = i.Position - ds
+            root.Position = UDim2.new(sp.X.Scale, sp.X.Offset + d.X, sp.Y.Scale, sp.Y.Offset + d.Y)
+        end
+    end))
+    Core.track(UIS.InputEnded:Connect(function(i)
+        if i.UserInputType==Enum.UserInputType.MouseButton1 or i.UserInputType==Enum.UserInputType.Touch then
+            dragging = false
+        end
+    end))
+
+    -- Nút Logo nổi 48x48 (luôn hiện để ấn Ẩn/Hiện menu & kéo thả tự do)
+    local orb = new("ImageButton", {
+        Name="ZebisLogoToggle", Image=logoAsset or "", ScaleType=Enum.ScaleType.Fit,
+        BackgroundColor3=Color3.fromRGB(22,24,32), BorderSizePixel=0,
+        Size=UDim2.fromOffset(48,48), Position=UDim2.new(0,18,0,90),
+        Visible=true, AutoButtonColor=false, ZIndex=50
+    }, gui)
+    corner(orb, 12)
+    local orbStroke = new("UIStroke", {Color=C.accent, Thickness=1.6, Transparency=0.1}, orb)
+    if not logoAsset then
+        orb.BackgroundColor3 = C.accent
+        new("UIGradient", {Color=ColorSequence.new(Color3.fromRGB(255,82,99),Color3.fromRGB(115,15,34)), Rotation=45}, orb)
+        new("TextLabel", {
+            Text="Z", Font=Enum.Font.GothamBlack, TextSize=22, TextColor3=Color3.new(1,1,1),
+            BackgroundTransparency=1, Size=UDim2.fromScale(1,1), ZIndex=51
+        }, orb)
     end
-    orb.MouseButton1Click:Connect(function() setVisible(true) end)
+
+    local menuOpen = true
+    local function setVisible(v)
+        menuOpen = v and true or false
+        if menuOpen then
+            root.Visible = true
+            root.Size = UDim2.fromOffset(WIN_W - 24, WIN_H - 18)
+            root.BackgroundTransparency = 0.15
+            orbStroke.Color = C.accent
+            tween(root, {Size=UDim2.fromOffset(WIN_W, WIN_H), BackgroundTransparency=0}, 0.2)
+        else
+            root.Visible = false
+            orbStroke.Color = Color3.fromRGB(113, 214, 154)
+        end
+        orb.Size = UDim2.fromOffset(42, 42)
+        tween(orb, {Size=UDim2.fromOffset(48, 48)}, 0.16)
+    end
+
+    minBtn.MouseButton1Click:Connect(function() setVisible(false) end)
     closeBtn.MouseButton1Click:Connect(function() Core.unload() end)
-    Core.track(UIS.InputBegan:Connect(function(i,gpe) if not gpe and i.KeyCode==TOGGLE_KEY then if minimized then setVisible(true) else setVisible(false) end end end))
-    local odrag, ods, osp
-    orb.InputBegan:Connect(function(i) if i.UserInputType==Enum.UserInputType.MouseButton1 or i.UserInputType==Enum.UserInputType.Touch then odrag,ods,osp=true,i.Position,orb.Position end end)
-    Core.track(UIS.InputChanged:Connect(function(i) if odrag and (i.UserInputType==Enum.UserInputType.MouseMovement or i.UserInputType==Enum.UserInputType.Touch) then local d=i.Position-ods; orb.Position=UDim2.new(osp.X.Scale,osp.X.Offset+d.X,osp.Y.Scale,osp.Y.Offset+d.Y) end end))
-    Core.track(UIS.InputEnded:Connect(function(i) if i.UserInputType==Enum.UserInputType.MouseButton1 or i.UserInputType==Enum.UserInputType.Touch then odrag=false end end))
-    UI._setVisible=setVisible
-    tween(root,{Size=UDim2.fromOffset(690,456)},0.25)
-    Core.info("Zebis HUB UI built — toggle:",TOGGLE_KEY.Name)
+    Core.track(UIS.InputBegan:Connect(function(i,gpe)
+        if not gpe and i.KeyCode==TOGGLE_KEY then
+            setVisible(not menuOpen)
+        end
+    end))
+
+    -- Kéo thả + Ấn nút Logo 48x48 (phân biệt click và drag để không bị nhảy nhầm)
+    local odrag, moved, ods, osp = false, false, nil, nil
+    orb.InputBegan:Connect(function(i)
+        if i.UserInputType==Enum.UserInputType.MouseButton1 or i.UserInputType==Enum.UserInputType.Touch then
+            odrag, moved, ods, osp = true, false, i.Position, orb.Position
+        end
+    end)
+    Core.track(UIS.InputChanged:Connect(function(i)
+        if odrag and (i.UserInputType==Enum.UserInputType.MouseMovement or i.UserInputType==Enum.UserInputType.Touch) then
+            local d = i.Position - ods
+            if math.abs(d.X) > 4 or math.abs(d.Y) > 4 then moved = true end
+            orb.Position = UDim2.new(osp.X.Scale, osp.X.Offset + d.X, osp.Y.Scale, osp.Y.Offset + d.Y)
+        end
+    end))
+    Core.track(UIS.InputEnded:Connect(function(i)
+        if odrag and (i.UserInputType==Enum.UserInputType.MouseButton1 or i.UserInputType==Enum.UserInputType.Touch) then
+            odrag = false
+            if not moved then
+                setVisible(not menuOpen)
+            end
+        end
+    end))
+
+    UI._setVisible = setVisible
+    tween(root, {Size=UDim2.fromOffset(WIN_W, WIN_H)}, 0.22)
+    Core.info("Zebis HUB UI built — toggle:", TOGGLE_KEY.Name)
     return UI
 end
 
 function UI.addTab(name, desc, sea)
     local btn = new("TextButton", {
         Name = name, Text = "", AutoButtonColor = false, BackgroundColor3 = Color3.fromRGB(25,28,37),
-        BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, 38),
+        BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, 32),
         Visible = seaMatches(sea, UI._currentSea),
     }, UI._tabList)
-    corner(btn, 8)
-    new("Frame", {Name="ActiveMark", BackgroundColor3=C.accent, BorderSizePixel=0, Size=UDim2.new(0,3,1,-12), Position=UDim2.fromOffset(0,6), Visible=false}, btn); corner(btn:FindFirstChild("ActiveMark"), 2)
+    corner(btn, 7)
+    new("Frame", {Name="ActiveMark", BackgroundColor3=C.accent, BorderSizePixel=0, Size=UDim2.new(0,3,1,-10), Position=UDim2.fromOffset(0,5), Visible=false}, btn); corner(btn:FindFirstChild("ActiveMark"), 2)
     new("TextLabel", {
-        Name = "Name", Text = tr(name), Font = Enum.Font.GothamBold, TextSize = 11, TextColor3 = C.text,
+        Name = "Name", Text = tr(name), Font = Enum.Font.GothamBold, TextSize = 10.5, TextColor3 = C.text,
         TextXAlignment = Enum.TextXAlignment.Left, BackgroundTransparency = 1,
-        Size = UDim2.new(1, -16, 1, 0), Position = UDim2.fromOffset(12, 0),
+        Size = UDim2.new(1, -14, 1, 0), Position = UDim2.fromOffset(10, 0),
     }, btn)
 
     local page = new("ScrollingFrame", {
         Name = name, Visible = false, BackgroundTransparency = 1, BorderSizePixel = 0,
         Size = UDim2.new(1, 0, 1, 0), CanvasSize = UDim2.new(),
-        AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollBarThickness = 4,
+        AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollBarThickness = 3,
     }, UI._pages)
     new("UIListLayout", { Padding = UDim.new(0, 0), SortOrder = Enum.SortOrder.LayoutOrder }, page)
-    new("UIPadding", { PaddingTop = UDim.new(0, 6), PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 14) }, page)
+    new("UIPadding", { PaddingTop = UDim.new(0, 4), PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12), PaddingBottom = UDim.new(0, 8) }, page)
 
     btn.MouseButton1Click:Connect(function() UI.select(name) end)
     UI.tabs[name] = { button = btn, page = page, sea = sea }
@@ -226,17 +406,18 @@ function UI.select(name)
 end
 
 local function rowBase(page, h, title, desc)
-    local f = new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, h or 50) }, page)
+    local rowH = h or 42
+    local f = new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, rowH) }, page)
     new("TextLabel", {
-        Name = "Title", Text = tr(title or ""), Font = Enum.Font.GothamBold, TextSize = 14, TextColor3 = C.text,
+        Name = "Title", Text = tr(title or ""), Font = Enum.Font.GothamBold, TextSize = 13, TextColor3 = C.text,
         TextXAlignment = Enum.TextXAlignment.Left, BackgroundTransparency = 1,
-        Size = UDim2.new(1, -150, 0, 18), Position = UDim2.fromOffset(2, desc and 8 or 16),
+        Size = UDim2.new(1, -135, 0, 16), Position = UDim2.fromOffset(2, desc and 6 or math.floor((rowH - 16) / 2)),
     }, f)
     if desc then
         new("TextLabel", {
-            Name = "Desc", Text = tr(desc), Font = Enum.Font.Gotham, TextSize = 12, TextColor3 = C.dim,
+            Name = "Desc", Text = tr(desc), Font = Enum.Font.Gotham, TextSize = 11, TextColor3 = C.dim,
             TextXAlignment = Enum.TextXAlignment.Left, BackgroundTransparency = 1, TextTruncate = Enum.TextTruncate.AtEnd,
-            Size = UDim2.new(1, -150, 0, 15), Position = UDim2.fromOffset(2, 27),
+            Size = UDim2.new(1, -135, 0, 14), Position = UDim2.fromOffset(2, 23),
         }, f)
     end
     new("Frame", { BackgroundColor3 = C.line, BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, 1), Position = UDim2.new(0, 0, 1, -1) }, f)
@@ -244,20 +425,20 @@ local function rowBase(page, h, title, desc)
 end
 
 function UI.section(page, title)
-    local f = new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 28) }, page)
+    local f = new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 24) }, page)
     new("TextLabel", {
-        Text = tr(title), Font = Enum.Font.GothamBold, TextSize = 11, TextColor3 = C.dim,
+        Text = tr(title), Font = Enum.Font.GothamBold, TextSize = 10.5, TextColor3 = C.accent,
         TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Bottom,
-        BackgroundTransparency = 1, Size = UDim2.new(1, 0, 1, -4),
+        BackgroundTransparency = 1, Size = UDim2.new(1, 0, 1, -3),
     }, f)
     return f
 end
 
 function UI.button(page, title, desc, cb)
-    local f = rowBase(page, 50, title, desc)
+    local f = rowBase(page, 42, title, desc)
     new("TextLabel", {
-        Text = "›", Font = Enum.Font.GothamBold, TextSize = 22, TextColor3 = C.dim,
-        BackgroundTransparency = 1, Size = UDim2.fromOffset(24, 50), Position = UDim2.new(1, -26, 0, 0),
+        Text = "›", Font = Enum.Font.GothamBold, TextSize = 20, TextColor3 = C.dim,
+        BackgroundTransparency = 1, Size = UDim2.fromOffset(22, 42), Position = UDim2.new(1, -24, 0, 0),
     }, f)
     local hit = new("TextButton", { Text = "", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 1, 0), ZIndex = 3 }, f)
     hit.MouseButton1Click:Connect(function() if cb then cb() end end)
@@ -265,19 +446,19 @@ function UI.button(page, title, desc, cb)
 end
 
 function UI.toggle(page, title, desc, default, cb)
-    local f = rowBase(page, 50, title, desc)
+    local f = rowBase(page, 42, title, desc)
     local knob = new("TextButton", {
         Text = "", AutoButtonColor = false, BackgroundColor3 = C.panel, BorderSizePixel = 0,
-        Size = UDim2.fromOffset(42, 22), Position = UDim2.new(1, -50, 0.5, -11),
+        Size = UDim2.fromOffset(38, 20), Position = UDim2.new(1, -44, 0.5, -10),
     }, f)
-    corner(knob, 11)
-    local dot = new("Frame", { BackgroundColor3 = C.dim, BorderSizePixel = 0, Size = UDim2.fromOffset(16, 16), Position = UDim2.fromOffset(3, 3) }, knob)
-    corner(dot, 8)
+    corner(knob, 10)
+    local dot = new("Frame", { BackgroundColor3 = C.dim, BorderSizePixel = 0, Size = UDim2.fromOffset(14, 14), Position = UDim2.fromOffset(3, 3) }, knob)
+    corner(dot, 7)
     local state = default and true or false
     local api = {}
     function api.Set(v)
         state = v and true or false
-        dot.Position = state and UDim2.new(1, -19, 0, 3) or UDim2.fromOffset(3, 3)
+        dot.Position = state and UDim2.new(1, -17, 0, 3) or UDim2.fromOffset(3, 3)
         dot.BackgroundColor3 = state and Color3.new(1, 1, 1) or C.dim
         knob.BackgroundColor3 = state and C.accent or C.panel
         if cb then cb(state) end
@@ -290,15 +471,15 @@ function UI.toggle(page, title, desc, default, cb)
 end
 
 function UI.slider(page, title, desc, min, max, default, cb)
-    local f = rowBase(page, 62, title, desc)
+    local f = rowBase(page, 54, title, desc)
     local val = new("TextLabel", {
-        Font = Enum.Font.GothamBold, TextSize = 13, TextColor3 = C.accent,
+        Font = Enum.Font.GothamBold, TextSize = 12, TextColor3 = C.accent,
         TextXAlignment = Enum.TextXAlignment.Right, BackgroundTransparency = 1,
-        Size = UDim2.fromOffset(60, 18), Position = UDim2.new(1, -62, 0, 8),
+        Size = UDim2.fromOffset(56, 16), Position = UDim2.new(1, -58, 0, 6),
     }, f)
     local track = new("Frame", {
         BackgroundColor3 = C.panel, BorderSizePixel = 0,
-        Size = UDim2.new(1, -4, 0, 6), Position = UDim2.new(0, 2, 1, -14),
+        Size = UDim2.new(1, -4, 0, 5), Position = UDim2.new(0, 2, 1, -12),
     }, f)
     corner(track, 3)
     local fill = new("Frame", { BackgroundColor3 = C.accent, BorderSizePixel = 0, Size = UDim2.new(0, 0, 1, 0) }, track)
@@ -335,19 +516,19 @@ function UI.slider(page, title, desc, min, max, default, cb)
 end
 
 function UI.dropdown(page, title, desc, options, cb)
-    local ROW, ITEM = 50, 26
+    local ROW, ITEM = 42, 24
     local listH = math.min(#options, 6) * ITEM
     local f = rowBase(page, ROW, title, desc)
     f.ClipsDescendants = false
     local btn = new("TextButton", {
-        Text = tr(options[1] or "-") .. "  ▾", Font = Enum.Font.Gotham, TextSize = 13, TextColor3 = C.text,
+        Text = tr(options[1] or "-") .. "  ▾", Font = Enum.Font.Gotham, TextSize = 12, TextColor3 = C.text,
         TextXAlignment = Enum.TextXAlignment.Right, BackgroundTransparency = 1, AutoButtonColor = false,
-        Size = UDim2.fromOffset(150, ROW), Position = UDim2.new(1, -152, 0, 0), ZIndex = 3,
+        Size = UDim2.fromOffset(135, ROW), Position = UDim2.new(1, -137, 0, 0), ZIndex = 3,
     }, f)
     local list = new("ScrollingFrame", {
         Visible = false, BackgroundColor3 = C.panel, BorderSizePixel = 0, ZIndex = 6,
         Size = UDim2.new(1, -4, 0, listH), Position = UDim2.new(0, 2, 0, ROW - 4),
-        CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollBarThickness = 4,
+        CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollBarThickness = 3,
     }, f)
     corner(list, 6)
     new("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder }, list)
@@ -364,7 +545,7 @@ function UI.dropdown(page, title, desc, options, cb)
     end
     for _, opt in ipairs(options) do
         local o = new("TextButton", {
-            Text = "  " .. tr(opt), Font = Enum.Font.Gotham, TextSize = 12, TextColor3 = C.text,
+            Text = "  " .. tr(opt), Font = Enum.Font.Gotham, TextSize = 11.5, TextColor3 = C.text,
             TextXAlignment = Enum.TextXAlignment.Left, BackgroundColor3 = C.panel, BorderSizePixel = 0,
             AutoButtonColor = true, Size = UDim2.new(1, 0, 0, ITEM), ZIndex = 7,
         }, list)
@@ -376,38 +557,38 @@ function UI.dropdown(page, title, desc, options, cb)
 end
 
 function UI.stat(page, label)
-    local f = new("Frame", { BackgroundColor3 = C.panel, BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, 30) }, page)
-    corner(f, 6)
+    local f = new("Frame", { BackgroundColor3 = C.panel, BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, 26) }, page)
+    corner(f, 5)
     new("TextLabel", {
-        Text = tr(label), Font = Enum.Font.Gotham, TextSize = 13, TextColor3 = C.dim,
+        Text = tr(label), Font = Enum.Font.Gotham, TextSize = 12, TextColor3 = C.dim,
         TextXAlignment = Enum.TextXAlignment.Left, BackgroundTransparency = 1,
-        Size = UDim2.new(0.45, -12, 1, 0), Position = UDim2.fromOffset(12, 0),
+        Size = UDim2.new(0.45, -10, 1, 0), Position = UDim2.fromOffset(10, 0),
     }, f)
     local v = new("TextLabel", {
-        Text = "", Font = Enum.Font.GothamBold, TextSize = 13, TextColor3 = C.text,
+        Text = "", Font = Enum.Font.GothamBold, TextSize = 12, TextColor3 = C.text,
         TextXAlignment = Enum.TextXAlignment.Right, BackgroundTransparency = 1, TextTruncate = Enum.TextTruncate.AtEnd,
-        Size = UDim2.new(0.55, -12, 1, 0), Position = UDim2.new(0.45, 0, 0, 0),
+        Size = UDim2.new(0.55, -10, 1, 0), Position = UDim2.new(0.45, 0, 0, 0),
     }, f)
-    new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 4) }, page)
+    new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 3) }, page)
     return v
 end
 
 function UI.textbox(page, placeholder, cb)
-    local f = rowBase(page, 44)
+    local f = rowBase(page, 38)
     local box = new("TextBox", {
         PlaceholderText = tr(placeholder or ""), Text = "", ClearTextOnFocus = false,
-        Font = Enum.Font.Gotham, TextSize = 13, TextColor3 = C.text, PlaceholderColor3 = C.dim,
+        Font = Enum.Font.Gotham, TextSize = 12, TextColor3 = C.text, PlaceholderColor3 = C.dim,
         BackgroundColor3 = C.panel, BorderSizePixel = 0, TextXAlignment = Enum.TextXAlignment.Left,
-        Size = UDim2.new(1, -4, 0, 30), Position = UDim2.new(0, 2, 0, 7),
+        Size = UDim2.new(1, -4, 0, 26), Position = UDim2.new(0, 2, 0, 6),
     }, f)
-    corner(box, 6)
+    corner(box, 5)
     new("UIPadding", { PaddingLeft = UDim.new(0, 8) }, box)
     box.FocusLost:Connect(function(enter) if cb then cb(box.Text, enter) end end)
     return box
 end
 
 function UI.output(page)
-    local f = new("Frame", { Size = UDim2.new(1, 0, 0, 220), BackgroundColor3 = C.side, BorderSizePixel = 0 }, page)
+    local f = new("Frame", { Size = UDim2.new(1, 0, 0, 185), BackgroundColor3 = C.side, BorderSizePixel = 0 }, page)
     corner(f, 6)
     return new("TextLabel", {
         Text = "", Font = Enum.Font.Code, TextSize = 11, TextColor3 = C.text,
@@ -423,16 +604,16 @@ function UI.notify(text, duration)
     if not holder then
         holder = new("Frame", {
             Name = "Toasts", BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 1),
-            Position = UDim2.new(1, -12, 1, -12), Size = UDim2.fromOffset(260, 300),
+            Position = UDim2.new(1, -12, 1, -12), Size = UDim2.fromOffset(240, 260),
         }, UI.gui)
-        local l = new("UIListLayout", { Padding = UDim.new(0, 6), VerticalAlignment = Enum.VerticalAlignment.Bottom }, holder)
+        local l = new("UIListLayout", { Padding = UDim.new(0, 5), VerticalAlignment = Enum.VerticalAlignment.Bottom }, holder)
         l.HorizontalAlignment = Enum.HorizontalAlignment.Right
         UI._toasts = holder
     end
     local t = new("TextLabel", {
-        Text = "  " .. text, Font = Enum.Font.Gotham, TextSize = 13, TextColor3 = C.text,
+        Text = "  " .. text, Font = Enum.Font.Gotham, TextSize = 12, TextColor3 = C.text,
         TextXAlignment = Enum.TextXAlignment.Left, BackgroundColor3 = C.panel, BorderSizePixel = 0,
-        Size = UDim2.new(1, 0, 0, 32), TextWrapped = true,
+        Size = UDim2.new(1, 0, 0, 28), TextWrapped = true,
     }, holder)
     corner(t, 6)
     task.delay(duration or 3, function() if t then t:Destroy() end end)
