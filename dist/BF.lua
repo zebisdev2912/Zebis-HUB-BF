@@ -291,13 +291,13 @@ local VI = {
     ["Info"]="Tổng quan", ["Farm"]="Cày cấp", ["Farm 2"]="Cày cấp 2", ["Farm 3"]="Cày cấp 3",
     ["PVP"]="Chiến đấu", ["Teleport"]="Dịch chuyển", ["Sea"]="Di chuyển biển", ["Fruit"]="Trái ác quỷ",
     ["Shop"]="Cửa hàng", ["Shop 2"]="Cửa hàng 2", ["Shop 3"]="Cửa hàng 3", ["Raids/Events"]="Raid & Sự kiện",
-    ["Extras"]="Tiện ích nâng cao", ["Player"]="Nhân vật", ["Config"]="Cấu hình", ["Logs"]="Nhật ký",
+    ["Extras"]="Tiện ích nâng cao", ["ESP"]="Định Vị", ["Player"]="Nhân vật", ["Config"]="Cấu hình", ["Logs"]="Nhật ký",
     ["Search..."]="Tìm chức năng...", ["SCRIPT"]="THÔNG TIN SCRIPT", ["PLAYER"]="NGƯỜI CHƠI", ["LOADOUT"]="TRANG BỊ",
     ["MOBILITY"]="DI CHUYỂN", ["HAKI"]="HẢI QUÂN / HAKI", ["UTILITY"]="TIỆN ÍCH", ["AUTO RAID"]="TỰ ĐỘNG RAID",
     ["SEA EVENTS"]="SỰ KIỆN BIỂN", ["ELITE HUNTER"]="THỢ SĂN TINH ANH", ["LEVIATHAN"]="LEVIATHAN",
     ["RACE V4"]="TỘC V4", ["SPECIAL BOSSES"]="BOSS ĐẶC BIỆT", ["Save config"]="Lưu cấu hình",
     ["Load config"]="Tải cấu hình", ["Refresh"]="Làm mới", ["Clear"]="Xóa nhật ký",
-    ["Player ESP"]="Hiển thị người chơi", ["NoClip"]="Đi xuyên vật thể", ["Walk on Water"]="Đi trên mặt nước",
+    ["Player ESP"]="Hiển thị người chơi (cũ)", ["NoClip"]="Đi xuyên vật thể", ["Walk on Water"]="Đi trên mặt nước",
     ["Speed boost"]="Tăng tốc chạy", ["Walk speed"]="Tốc độ chạy", ["Super jump"]="Nhảy cao",
     ["Jump power"]="Lực nhảy", ["Auto Ken"]="Tự bật Haki Quan Sát", ["Auto Buso"]="Tự bật Haki Vũ Trang",
     ["Anti-AFK"]="Chống tự động thoát", ["Auto Raid"]="Tự động Raid", ["Raid element"]="Nguyên tố Raid",
@@ -306,16 +306,10 @@ local VI = {
     ["Auto level farm"]="Tự động làm nhiệm vụ cày cấp", ["Farm Nearest"]="Cày quái gần nhất", ["Auto Next Island"]="Tự chuyển đảo theo cấp", ["Quest"]="Nhiệm vụ", ["Height offset"]="Độ cao khi đứng trên quái", ["Bring mob"]="Gom quái về một chỗ", ["Auto attack (mobs)"]="Tự tấn công quái", ["Attack range"]="Phạm vi tấn công", ["Auto equip"]="Tự chọn trang bị", ["Auto equip on"]="Bật tự trang bị", ["BOSS"]="TRÙM", ["Boss"]="Chọn Boss", ["Farm Boss"]="Tự săn Boss", ["Auto Saber"]="Tự làm nhiệm vụ Saber", ["MATERIALS"]="NGUYÊN LIỆU", ["Material"]="Nguyên liệu", ["Material Farm"]="Tự cày nguyên liệu", ["STATS"]="CHỈ SỐ", ["Stat"]="Chỉ số cần cộng", ["Amount"]="Số điểm mỗi lần", ["Auto add points"]="Tự cộng điểm",
     ["Fruit ESP"]="Hiển thị trái trên bản đồ", ["Grab Fruit"]="Nhặt trái gần nhất", ["Fruit Store"]="Tự cất trái vào kho", ["DEALER"]="NGƯỜI BÁN TRÁI", ["Fruit snipe"]="Tự mua trái đã chọn", ["Auto Random Fruit"]="Tự quay trái ngẫu nhiên", ["Fruit stock"]="Xem trái đang bán", ["Awaken all abilities"]="Thức tỉnh toàn bộ kỹ năng", ["Awaken menu"]="Mở menu thức tỉnh", ["CHESTS"]="RƯƠNG", ["Chest ESP"]="Hiển thị rương", ["Auto collect chests"]="Tự nhặt rương",
     ["SWORDS"]="KIẾM", ["GUNS"]="SÚNG TRONG GAME", ["FIGHTING STYLES"]="PHONG CÁCH CHIẾN ĐẤU", ["HAKI & MOVEMENT"]="HAKI VÀ DI CHUYỂN", ["ACCESSORIES"]="PHỤ KIỆN", ["LEGENDARY SWORD (random dealer)"]="KIẾM HUYỀN THOẠI (NGƯỜI BÁN NGẪU NHIÊN)", ["Legendary target"]="Kiếm cần mua", ["Buy now (if present)"]="Mua ngay nếu đang bán", ["Auto Buy Legendary Sword"]="Tự mua kiếm huyền thoại", ["SPECIAL SWORDS"]="KIẾM ĐẶC BIỆT", ["Auto Rengoku"]="Tự tìm Rengoku",
-    ["Raid element"]="Nguyên tố Raid", ["Check raid status"]="Kiểm tra trạng thái Raid", ["Raid: idle"]="Raid: đang chờ", ["SEA EVENTS"]="SỰ KIỆN BIỂN", ["Pull nearby levers / prompts"]="Tương tác vật thể ở gần", ["Claim Elite Hunter"]="Nhận nhiệm vụ Elite Hunter", ["Elite progress"]="Tiến độ Elite Hunter", ["Open Leviathan gate"]="Mở cổng Leviathan", ["Check V4 progress"]="Kiểm tra tiến độ V4", ["V4 trial teleport"]="Đến khu thử thách V4", ["Upgrade / Awaken race"]="Nâng cấp / thức tỉnh tộc", ["Reroll race"]="Đổi tộc", ["SPECIAL BOSSES"]="BOSS ĐẶC BIỆT", ["Spawn Cake Prince"]="Triệu hồi Cake Prince", ["Auto Cake Prince"]="Tự săn Cake Prince", ["Talk to Indra"]="Tương tác với Indra", ["Auto Rip Indra"]="Tự săn Rip Indra",
-    ["SCRIPT"]="THÔNG TIN SCRIPT", ["Sea"]="Biển", ["Version"]="Phiên bản", ["Executor"]="Trình chạy", ["Uptime"]="Thời gian hoạt động", ["Level"]="Cấp độ", ["Beli"]="Beli", ["Fragments"]="Mảnh", ["Race"]="Tộc", ["Fruit"]="Trái", ["Sword"]="Kiếm", ["Gun"]="Súng", ["Melee"]="Cận chiến",
-    ["Check raid status"]="Kiểm tra trạng thái Raid", ["Teleport to event"]="Dịch chuyển đến sự kiện",
-    ["Pull nearby levers / prompts"]="Kích hoạt tương tác gần", ["Server hop"]="Đổi máy chủ",
-    ["Claim Elite Hunter"]="Nhận nhiệm vụ Elite Hunter", ["Elite progress"]="Tiến độ Elite Hunter",
-    ["Open Leviathan gate"]="Mở cổng Leviathan", ["Check V4 progress"]="Kiểm tra tiến độ V4",
-    ["V4 trial teleport"]="Dịch chuyển đến thử thách V4", ["Upgrade / Awaken race"]="Nâng cấp / Thức tỉnh tộc",
-    ["Reroll race"]="Đổi tộc", ["Spawn Cake Prince"]="Triệu hồi Cake Prince",
-    ["Auto Cake Prince"]="Tự săn Cake Prince", ["Talk to Indra"]="Tương tác với Indra",
-    ["Auto Rip Indra"]="Tự săn Rip Indra", ["Check your player and script information"]="Xem thông tin nhân vật và script",
+    ["Check raid status"]="Kiểm tra trạng thái Raid", ["Raid: idle"]="Raid: đang chờ", ["Pull nearby levers / prompts"]="Tương tác vật thể ở gần", ["Claim Elite Hunter"]="Nhận nhiệm vụ Elite Hunter", ["Elite progress"]="Tiến độ Elite Hunter", ["Open Leviathan gate"]="Mở cổng Leviathan", ["Check V4 progress"]="Kiểm tra tiến độ V4", ["V4 trial teleport"]="Đến khu thử thách V4", ["Upgrade / Awaken race"]="Nâng cấp / thức tỉnh tộc", ["Reroll race"]="Đổi tộc", ["Spawn Cake Prince"]="Triệu hồi Cake Prince", ["Auto Cake Prince"]="Tự săn Cake Prince", ["Talk to Indra"]="Tương tác với Indra", ["Auto Rip Indra"]="Tự săn Rip Indra",
+    ["Sea"]="Biển", ["Version"]="Phiên bản", ["Executor"]="Trình chạy", ["Uptime"]="Thời gian hoạt động", ["Level"]="Cấp độ", ["Beli"]="Beli", ["Fragments"]="Mảnh", ["Race"]="Tộc", ["Fruit"]="Trái", ["Sword"]="Kiếm", ["Gun"]="Súng", ["Melee"]="Cận chiến",
+    ["Teleport to event"]="Dịch chuyển đến sự kiện",
+    ["Server hop"]="Đổi máy chủ",
     ["Player and script info"]="Thông tin nhân vật và script", ["Level farm and quests"]="Tự làm nhiệm vụ và cày cấp",
     ["Combat, aura, aimbot, players"]="Chiến đấu và người chơi", ["Move, islands and waypoints"]="Đảo và điểm dịch chuyển",
     ["Sea travel and transitions"]="Di chuyển giữa các biển", ["Fruit ESP, collect and dealer"]="Tìm và quản lý trái ác quỷ",
@@ -2410,7 +2404,7 @@ function M.init(Core, UI)
 
     local page = UI.page("Player")
 
-    UI.toggle(page, "Player ESP", "Highlight players and show distance", true, function(s) M.setESP(s) end)
+    UI.toggle(page, "Player ESP", "Highlight players and show distance", false, function(s) M.setESP(s) end)
 
     UI.section(page, "MOBILITY")
     UI.toggle(page, "NoClip", "Walk through walls", false, function(s) M.config.noclip = s end)
@@ -2486,6 +2480,388 @@ function M.init(Core, UI)
     end))
 
     Core.register("player", M)
+    return M
+end
+
+return M
+end)()
+
+genv.__BF_ESP = (function()
+-- ESP mở rộng: Người chơi, Trái ác quỷ, Rương, Boss, Đảo sự kiện kèm thanh máu & khoảng cách.
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local LP = Players.LocalPlayer
+
+local M = {}
+
+M.config = {
+    players = false,
+    fruits = false,
+    chests = false,
+    bosses = false,
+    islands = false,
+    showHp = true,
+    showDist = true,
+    maxDist = 6000,
+    refreshRate = 0.2,
+}
+
+M._entries = {}
+M._running = false
+M._lastScan = 0
+
+local EVENT_ISLAND_KEYWORDS = {
+    "Mirage", "Kitsune", "Prehistoric", "Frozen Dimension", "Leviathan",
+    "Tiki", "Mansion", "Castle", "Port Town", "Haunted", "Hydra",
+    "Great Tree", "Cake", "Hot and Cold", "Cursed Ship", "Dark Arena",
+}
+
+local function hrp(char)
+    return char and char:FindFirstChild("HumanoidRootPart")
+end
+
+local function myHrp()
+    return LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
+end
+
+local function hpColor(pct)
+    pct = math.clamp(pct, 0, 1)
+    if pct > 0.5 then
+        return Color3.fromRGB(90, 225, 130)
+    elseif pct > 0.25 then
+        return Color3.fromRGB(250, 195, 65)
+    end
+    return Color3.fromRGB(240, 75, 85)
+end
+
+local function destroyEntry(inst)
+    local e = M._entries[inst]
+    if not e then return end
+    pcall(function()
+        if e.highlight then e.highlight:Destroy() end
+        if e.billboard then e.billboard:Destroy() end
+    end)
+    M._entries[inst] = nil
+end
+
+local function clearByKind(kind)
+    for inst, e in pairs(M._entries) do
+        if not kind or e.kind == kind then
+            destroyEntry(inst)
+        end
+    end
+end
+
+local function createVisual(adorneePart, highlightModel, color, hasHpBar)
+    if not adorneePart or not adorneePart.Parent then return nil end
+
+    local hl = Instance.new("Highlight")
+    hl.Name = "ZebisESP_HL"
+    hl.FillColor = color
+    hl.OutlineColor = Color3.fromRGB(255, 255, 255)
+    hl.FillTransparency = 0.65
+    hl.OutlineTransparency = 0.15
+    hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+    hl.Adornee = highlightModel or adorneePart
+    hl.Parent = adorneePart
+
+    local bb = Instance.new("BillboardGui")
+    bb.Name = "ZebisESP_BB"
+    bb.Size = UDim2.fromOffset(175, hasHpBar and 36 or 24)
+    bb.StudsOffset = Vector3.new(0, hasHpBar and 3.2 or 2.4, 0)
+    bb.AlwaysOnTop = true
+    bb.MaxDistance = 15000
+    bb.Adornee = adorneePart
+    bb.Parent = adorneePart
+
+    local lbl = Instance.new("TextLabel")
+    lbl.BackgroundTransparency = 1
+    lbl.Size = UDim2.new(1, 0, 0, 16)
+    lbl.Position = UDim2.fromOffset(0, 0)
+    lbl.Font = Enum.Font.GothamBold
+    lbl.TextSize = 11.5
+    lbl.TextColor3 = color
+    lbl.TextStrokeColor3 = Color3.fromRGB(10, 12, 18)
+    lbl.TextStrokeTransparency = 0.25
+    lbl.TextTruncate = Enum.TextTruncate.AtEnd
+    lbl.Parent = bb
+
+    local hpBg, hpFill
+    if hasHpBar then
+        hpBg = Instance.new("Frame")
+        hpBg.BackgroundColor3 = Color3.fromRGB(20, 22, 30)
+        hpBg.BackgroundTransparency = 0.2
+        hpBg.BorderSizePixel = 0
+        hpBg.Size = UDim2.new(0.84, 0, 0, 5)
+        hpBg.Position = UDim2.new(0.08, 0, 0, 20)
+        hpBg.Parent = bb
+
+        local cBg = Instance.new("UICorner")
+        cBg.CornerRadius = UDim.new(0, 3)
+        cBg.Parent = hpBg
+
+        hpFill = Instance.new("Frame")
+        hpFill.BackgroundColor3 = Color3.fromRGB(90, 225, 130)
+        hpFill.BorderSizePixel = 0
+        hpFill.Size = UDim2.new(1, 0, 1, 0)
+        hpFill.Parent = hpBg
+
+        local cFl = Instance.new("UICorner")
+        cFl.CornerRadius = UDim.new(0, 3)
+        cFl.Parent = hpFill
+    end
+
+    return {
+        highlight = hl,
+        billboard = bb,
+        label = lbl,
+        hpBg = hpBg,
+        hpFill = hpFill,
+    }
+end
+
+local function ensureEntry(inst, kind, part, model, color, hasHpBar)
+    local e = M._entries[inst]
+    if e and e.billboard and e.billboard.Parent and e.billboard.Adornee == part then
+        return e
+    end
+    destroyEntry(inst)
+    local vis = createVisual(part, model, color, hasHpBar)
+    if not vis then return nil end
+    vis.kind = kind
+    M._entries[inst] = vis
+    return vis
+end
+
+local function updateEntryText(e, title, distStuds, hum)
+    local parts = { title }
+    if M.config.showDist and distStuds then
+        parts[#parts + 1] = ("[%dm]"):format(math.floor(distStuds))
+    end
+    e.label.Text = table.concat(parts, " ")
+
+    if e.hpBg and e.hpFill then
+        if M.config.showHp and hum and hum.MaxHealth > 0 then
+            local pct = math.clamp(hum.Health / hum.MaxHealth, 0, 1)
+            e.hpBg.Visible = true
+            e.hpFill.Size = UDim2.new(pct, 0, 1, 0)
+            e.hpFill.BackgroundColor3 = hpColor(pct)
+        else
+            e.hpBg.Visible = false
+        end
+    end
+end
+
+local function isBossModel(model)
+    if not model or not model:IsA("Model") then return false end
+    local hum = model:FindFirstChildOfClass("Humanoid")
+    if not hum or hum.Health <= 0 then return false end
+    if Players:GetPlayerFromCharacter(model) then return false end
+    if hum.MaxHealth >= 25000 then return true end
+    local n = model.Name:lower()
+    for _, kw in ipairs({ "boss", "admiral", "king", "queen", "prince", "lord", "indra", "dough", "leviathan", "terror", "shark" }) do
+        if n:find(kw, 1, true) then return true end
+    end
+    return false
+end
+
+local function fruitHandle(tool)
+    if not (tool and tool:IsA("Tool")) then return nil end
+    local orig = tool:GetAttribute("OriginalName")
+    if orig or tostring(tool.Name):find("-", 1, true) then
+        return tool:FindFirstChild("Handle") or tool:FindFirstChildWhichIsA("BasePart")
+    end
+    return nil
+end
+
+local function scanAndUpdate()
+    local mh = myHrp()
+    local myPos = mh and mh.Position
+    local active = {}
+
+    if M.config.players then
+        for _, p in ipairs(Players:GetPlayers()) do
+            if p ~= LP and p.Character then
+                local ch = p.Character
+                local root = hrp(ch)
+                local hum = ch:FindFirstChildOfClass("Humanoid")
+                if root and hum and hum.Health > 0 then
+                    local dist = myPos and (root.Position - myPos).Magnitude or 0
+                    if dist <= M.config.maxDist then
+                        active[ch] = true
+                        local e = ensureEntry(ch, "player", root, ch, Color3.fromRGB(255, 85, 95), true)
+                        if e then
+                            local pct = hum.MaxHealth > 0 and (hum.Health / hum.MaxHealth) or 1
+                            local hpStr = M.config.showHp and (" • " .. math.floor(pct * 100) .. "%") or ""
+                            updateEntryText(e, p.Name .. hpStr, dist, hum)
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    if M.config.fruits then
+        for _, obj in ipairs(workspace:GetChildren()) do
+            local part = fruitHandle(obj)
+            if part then
+                local dist = myPos and (part.Position - myPos).Magnitude or 0
+                if dist <= M.config.maxDist then
+                    active[obj] = true
+                    local e = ensureEntry(obj, "fruit", part, obj, Color3.fromRGB(115, 225, 255), false)
+                    if e then
+                        updateEntryText(e, "🍎 " .. obj.Name, dist, nil)
+                    end
+                end
+            end
+        end
+    end
+
+    if M.config.chests then
+        for _, d in ipairs(workspace:GetDescendants()) do
+            if d:IsA("Model") and (d.Name:match("^Chest%d*$") or d.Name == "SilverChest") then
+                local part = d.PrimaryPart or d:FindFirstChildWhichIsA("BasePart")
+                if part then
+                    local dist = myPos and (part.Position - myPos).Magnitude or 0
+                    if dist <= M.config.maxDist then
+                        active[d] = true
+                        local isSilver = (d.Name == "SilverChest")
+                        local col = isSilver and Color3.fromRGB(215, 225, 245) or Color3.fromRGB(255, 205, 65)
+                        local e = ensureEntry(d, "chest", part, d, col, false)
+                        if e then
+                            updateEntryText(e, (isSilver and "◇ " or "□ ") .. d.Name, dist, nil)
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    if M.config.bosses then
+        local enemies = workspace:FindFirstChild("Enemies")
+        local pool = enemies and enemies:GetChildren() or {}
+        for _, m in ipairs(pool) do
+            if isBossModel(m) then
+                local root = hrp(m) or m.PrimaryPart or m:FindFirstChildWhichIsA("BasePart")
+                local hum = m:FindFirstChildOfClass("Humanoid")
+                if root and hum then
+                    local dist = myPos and (root.Position - myPos).Magnitude or 0
+                    if dist <= M.config.maxDist then
+                        active[m] = true
+                        local e = ensureEntry(m, "boss", root, m, Color3.fromRGB(255, 115, 220), true)
+                        if e then
+                            local pct = hum.MaxHealth > 0 and (hum.Health / hum.MaxHealth) or 1
+                            local hpStr = M.config.showHp and (" • " .. math.floor(pct * 100) .. "%") or ""
+                            updateEntryText(e, "☠ " .. m.Name .. hpStr, dist, hum)
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    if M.config.islands then
+        local mapFolder = workspace:FindFirstChild("Map")
+        local roots = mapFolder and mapFolder:GetChildren() or workspace:GetChildren()
+        for _, item in ipairs(roots) do
+            if item:IsA("Model") or item:IsA("Folder") then
+                local nameLower = item.Name:lower()
+                local matched = false
+                for _, kw in ipairs(EVENT_ISLAND_KEYWORDS) do
+                    if nameLower:find(kw:lower(), 1, true) then
+                        matched = true
+                        break
+                    end
+                end
+                if matched then
+                    local ok, piv = pcall(function()
+                        return item:IsA("Model") and item:GetPivot().Position or nil
+                    end)
+                    local anchorPart = item:FindFirstChildWhichIsA("BasePart", true)
+                    local pos = (ok and piv) or (anchorPart and anchorPart.Position)
+                    if pos and anchorPart then
+                        local dist = myPos and (pos - myPos).Magnitude or 0
+                        if dist <= M.config.maxDist then
+                            active[item] = true
+                            local e = ensureEntry(item, "island", anchorPart, item:IsA("Model") and item or nil, Color3.fromRGB(130, 250, 185), false)
+                            if e then
+                                updateEntryText(e, "◆ " .. item.Name, dist, nil)
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    for inst in pairs(M._entries) do
+        if not active[inst] then
+            destroyEntry(inst)
+        end
+    end
+end
+
+function M.start()
+    if M._running then return end
+    M._running = true
+    scanAndUpdate()
+end
+
+function M.stop()
+    M._running = false
+    clearByKind(nil)
+end
+
+function M.init(Core, UI)
+    M._core, M._ui = Core, UI
+    local page = UI.page("ESP")
+    if not page then return M end
+
+    UI.section(page, "ĐỐI TƯỢNG ĐỊNH VỊ")
+    UI.toggle(page, "ESP Người chơi", "Hiện tên, thanh máu và khoảng cách người chơi", M.config.players, function(v)
+        M.config.players = v
+        if not v then clearByKind("player") end
+    end)
+    UI.toggle(page, "ESP Trái ác quỷ", "Đánh dấu trái ác quỷ rơi trên bản đồ", M.config.fruits, function(v)
+        M.config.fruits = v
+        if not v then clearByKind("fruit") end
+    end)
+    UI.toggle(page, "ESP Rương", "Đánh dấu rương và khoảng cách", M.config.chests, function(v)
+        M.config.chests = v
+        if not v then clearByKind("chest") end
+    end)
+    UI.toggle(page, "ESP Boss", "Đánh dấu Boss sống, % máu và khoảng cách", M.config.bosses, function(v)
+        M.config.bosses = v
+        if not v then clearByKind("boss") end
+    end)
+    UI.toggle(page, "ESP Đảo sự kiện", "Đánh dấu đảo/khu vực sự kiện và khoảng cách", M.config.islands, function(v)
+        M.config.islands = v
+        if not v then clearByKind("island") end
+    end)
+
+    UI.section(page, "HIỂN THỊ & PHẠM VI")
+    UI.toggle(page, "Hiện thanh máu", "Hiển thị thanh máu dưới tên người chơi / Boss", M.config.showHp, function(v)
+        M.config.showHp = v
+    end)
+    UI.toggle(page, "Hiện khoảng cách", "Hiển thị khoảng cách tính theo mét", M.config.showDist, function(v)
+        M.config.showDist = v
+    end)
+    UI.slider(page, "Tầm quét ESP", "Khoảng cách tối đa hiển thị ESP (mét)", 200, 15000, M.config.maxDist, function(v)
+        M.config.maxDist = v
+    end)
+
+    M.start()
+
+    Core.track(RunService.Heartbeat:Connect(function()
+        if not M._running then return end
+        local now = os.clock()
+        if now - M._lastScan >= M.config.refreshRate then
+            M._lastScan = now
+            pcall(scanAndUpdate)
+        end
+    end))
+
+    Core.register("esp", M)
     return M
 end
 
@@ -3515,6 +3891,7 @@ local TABS = {
     { "Shop 3",   "Mua vật phẩm Biển 3", "Sea3" },
     { "Raids/Events", "Raid, sự kiện biển và Leviathan", "Sea2,Sea3" },
     { "Extras",   "Tộc V4 và boss đặc biệt", "Sea3" },
+    { "ESP",      "Định vị người chơi, trái, rương, boss, đảo sự kiện" },
     { "Player",   "Hiển thị và di chuyển" },
     { "Config",   "Lưu và khôi phục cài đặt" },
     { "Logs",     "Lịch sử hoạt động" },
@@ -3529,6 +3906,8 @@ local Farm = genv.__BF_FARM or require(script.Parent.farm)
 Farm.init(Core, UI)
 local Player = genv.__BF_PLAYER or require(script.Parent.player)
 Player.init(Core, UI)
+local ESP = genv.__BF_ESP or require(script.Parent.esp)
+ESP.init(Core, UI)
 local Fruits = genv.__BF_FRUITS or require(script.Parent.fruits)
 Fruits.init(Core, UI)
 local Shop = genv.__BF_SHOP or require(script.Parent.shop)
