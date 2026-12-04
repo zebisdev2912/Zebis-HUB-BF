@@ -2562,7 +2562,7 @@ local function checkIsStaff(p)
         if not (data and M.config.antiStaff) then return end
         local lvObj = data:FindFirstChild("Level")
         local beliObj = data:FindFirstChild("Beli")
-        local maxLv = workspace:GetAttribute("LEVEL_CAP") or 2800
+        local maxLv = workspace:GetAttribute("LEVEL_CAP") or 3000
         if lvObj and lvObj.Value > maxLv then
             LP:Kick(("%s/@%s abnormal level (%d)"):format(p.DisplayName, p.Name, lvObj.Value))
         elseif lvObj and beliObj and beliObj.Value >= 3e8 and lvObj.Value <= 700 then
