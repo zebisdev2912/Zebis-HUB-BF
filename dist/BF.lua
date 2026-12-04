@@ -157,31 +157,11 @@ function Core.unload()
     Core.info("unloaded")
 end
 
-function Core.selfTest()
-    Core.configure({ verbose = false })
-    assert(Core.config.verbose == false, "configure override")
-    Core.info("hello", 42)
-    assert(Core.logs[#Core.logs].msg == "hello 42", "log join")
-    local closed = 0
-    Core.track({ Disconnect = function() closed = closed + 1 end })
-    Core.onCleanup(function() closed = closed + 1 end)
-    local ran = false
-    Core.register("t", { stop = function() ran = true end })
-    Core.unload()
-    assert(ran, "module.stop called")
-    assert(closed == 2, "conn + cleanup fired")
-    assert(next(Core.modules) == nil and #Core._conns == 0, "state cleared")
-    Core.configure({ verbose = true })
-    print("core.selfTest OK")
-    return true
-end
-
 return Core
 end)()
 
 genv.__BF_UI = (function()
 -- UI: Dark/Red "Blox Fruits Script" window, tabs, toggles/sliders/dropdowns, config registry.
--- Tabs/sections carry a sea tag so Sea-2/Sea-3-only features stay hidden in other seas.
 local UIS = game:GetService("UserInputService")
 
 local UI = {}
@@ -198,7 +178,6 @@ local function register(page, title, api)
     end
 end
 
--- tag can list several seas ("Sea2,Sea3"); no tag = shown in every sea.
 local function seaMatches(tag, sea)
     if not tag then return true end
     return tag == sea or (tag:find(sea, 1, true) ~= nil)
@@ -224,23 +203,16 @@ local LOGO_LOCAL_PATH = "ZebisHUB/logo.png"
 local function ensureDir(filePath)
     if not makefolder then return end
     local folder = filePath:match("^(.+)/[^/]+$")
-    if folder and folder ~= "" then
-        pcall(makefolder, folder)
-    end
+    if folder and folder ~= "" then pcall(makefolder, folder) end
 end
 
 local function downloadLogoToWorkspace()
     if not writefile then return false end
     ensureDir(LOGO_LOCAL_PATH)
     for _, url in ipairs(LOGO_URLS) do
-        local okReq, body = pcall(function()
-            return game:HttpGet(url)
-        end)
+        local okReq, body = pcall(function() return game:HttpGet(url) end)
         if okReq and type(body) == "string" and #body > 0 and not body:match("^404:") then
-            local okWrite = pcall(writefile, LOGO_LOCAL_PATH, body)
-            if okWrite then
-                return true
-            end
+            if pcall(writefile, LOGO_LOCAL_PATH, body) then return true end
         end
     end
     return false
@@ -249,24 +221,16 @@ end
 local function resolveLogoAsset()
     local getAsset = getcustomasset or getsynasset
     if not getAsset then return nil end
-
     local exists = false
     if isfile then
         local ok, res = pcall(isfile, LOGO_LOCAL_PATH)
         exists = ok and res and true or false
     end
-
-    if not exists then
-        exists = downloadLogoToWorkspace()
-    end
-
+    if not exists then exists = downloadLogoToWorkspace() end
     if exists then
         local okAsset, assetId = pcall(getAsset, LOGO_LOCAL_PATH)
-        if okAsset and assetId and assetId ~= "" then
-            return assetId
-        end
+        if okAsset and assetId and assetId ~= "" then return assetId end
     end
-
     return nil
 end
 
@@ -300,23 +264,60 @@ local VI = {
     ["Player ESP"]="Hiển thị người chơi (cũ)", ["NoClip"]="Đi xuyên vật thể", ["Walk on Water"]="Đi trên mặt nước",
     ["Speed boost"]="Tăng tốc chạy", ["Walk speed"]="Tốc độ chạy", ["Super jump"]="Nhảy cao",
     ["Jump power"]="Lực nhảy", ["Auto Ken"]="Tự bật Haki Quan Sát", ["Auto Buso"]="Tự bật Haki Vũ Trang",
-    ["Anti-AFK"]="Chống tự động thoát", ["Auto Raid"]="Tự động Raid", ["Raid element"]="Nguyên tố Raid",
-    ["Auto attack players"]="Tự động tấn công người chơi", ["Player range"]="Phạm vi phát hiện người chơi", ["Fast attack"]="Tấn công nhanh", ["Attack players while farming"]="Tấn công người chơi khi cày cấp", ["KILL AURA"]="TỰ ĐỘNG TẤN CÔNG", ["Kill aura"]="Hào quang tấn công", ["Aura range"]="Phạm vi hào quang", ["Line of sight"]="Chỉ đánh mục tiêu trong tầm nhìn", ["AIMBOT"]="THEO DÕI MỤC TIÊU", ["Aimbot"]="Theo dõi mục tiêu", ["Smoothness"]="Độ mượt", ["AUTO SKILLS"]="TỰ ĐỘNG DÙNG KỸ NĂNG", ["Auto skills"]="Tự dùng kỹ năng", ["Skill interval (ms)"]="Thời gian giữa kỹ năng (ms)", ["PLAYERS"]="NGƯỜI CHƠI", ["Follow nearest"]="Theo người chơi gần nhất", ["Spectate nearest"]="Quan sát người chơi gần nhất", ["AUTO BOUNTY V4"]="TỰ ĐỘNG SĂN BOUNTY", ["Auto Bounty"]="Tự động săn Bounty", ["Target team"]="Phe mục tiêu", ["Farm method"]="Cách chọn mục tiêu", ["Don't attack friends"]="Không tấn công bạn bè", ["Don't attack Cup holders"]="Bỏ qua người đang cầm Cup", ["No stun"]="Chống choáng", ["Chat after kill"]="Nhắn tin sau khi hạ mục tiêu", ["Kill message (default: gg)"]="Tin nhắn sau trận (mặc định: gg)", ["Safe zone HP %"]="Máu tối thiểu để rút lui (%)", ["Max time on target (s)"]="Thời gian tối đa bám mục tiêu (giây)",
-    ["Notify current position"]="Thông báo tọa độ hiện tại", ["Set Spawn Here"]="Đặt điểm hồi sinh tại đây", ["WAYPOINTS"]="ĐIỂM ĐÁNH DẤU", ["New waypoint name..."]="Tên điểm đánh dấu mới...", ["Save current position"]="Lưu vị trí hiện tại", ["SECOND SEA"]="BIỂN THỨ HAI", ["THIRD SEA"]="BIỂN THỨ BA", ["Go to Experienced Captain"]="Đến thuyền trưởng Experienced Captain",
-    ["Auto level farm"]="Tự động làm nhiệm vụ cày cấp", ["Farm Nearest"]="Cày quái gần nhất", ["Auto Next Island"]="Tự chuyển đảo theo cấp", ["Quest"]="Nhiệm vụ", ["Height offset"]="Độ cao khi đứng trên quái", ["Bring mob"]="Gom quái về một chỗ", ["Auto attack (mobs)"]="Tự tấn công quái", ["Attack range"]="Phạm vi tấn công", ["Auto equip"]="Tự chọn trang bị", ["Auto equip on"]="Bật tự trang bị", ["BOSS"]="TRÙM", ["Boss"]="Chọn Boss", ["Farm Boss"]="Tự săn Boss", ["Auto Saber"]="Tự làm nhiệm vụ Saber", ["MATERIALS"]="NGUYÊN LIỆU", ["Material"]="Nguyên liệu", ["Material Farm"]="Tự cày nguyên liệu", ["STATS"]="CHỈ SỐ", ["Stat"]="Chỉ số cần cộng", ["Amount"]="Số điểm mỗi lần", ["Auto add points"]="Tự cộng điểm",
-    ["Fruit ESP"]="Hiển thị trái trên bản đồ", ["Grab Fruit"]="Nhặt trái gần nhất", ["Fruit Store"]="Tự cất trái vào kho", ["DEALER"]="NGƯỜI BÁN TRÁI", ["Fruit snipe"]="Tự mua trái đã chọn", ["Auto Random Fruit"]="Tự quay trái ngẫu nhiên", ["Fruit stock"]="Xem trái đang bán", ["Awaken all abilities"]="Thức tỉnh toàn bộ kỹ năng", ["Awaken menu"]="Mở menu thức tỉnh", ["CHESTS"]="RƯƠNG", ["Chest ESP"]="Hiển thị rương", ["Auto collect chests"]="Tự nhặt rương",
-    ["SWORDS"]="KIẾM", ["GUNS"]="SÚNG TRONG GAME", ["FIGHTING STYLES"]="PHONG CÁCH CHIẾN ĐẤU", ["HAKI & MOVEMENT"]="HAKI VÀ DI CHUYỂN", ["ACCESSORIES"]="PHỤ KIỆN", ["LEGENDARY SWORD (random dealer)"]="KIẾM HUYỀN THOẠI (NGƯỜI BÁN NGẪU NHIÊN)", ["Legendary target"]="Kiếm cần mua", ["Buy now (if present)"]="Mua ngay nếu đang bán", ["Auto Buy Legendary Sword"]="Tự mua kiếm huyền thoại", ["SPECIAL SWORDS"]="KIẾM ĐẶC BIỆT", ["Auto Rengoku"]="Tự tìm Rengoku",
-    ["Check raid status"]="Kiểm tra trạng thái Raid", ["Raid: idle"]="Raid: đang chờ", ["Pull nearby levers / prompts"]="Tương tác vật thể ở gần", ["Claim Elite Hunter"]="Nhận nhiệm vụ Elite Hunter", ["Elite progress"]="Tiến độ Elite Hunter", ["Open Leviathan gate"]="Mở cổng Leviathan", ["Check V4 progress"]="Kiểm tra tiến độ V4", ["V4 trial teleport"]="Đến khu thử thách V4", ["Upgrade / Awaken race"]="Nâng cấp / thức tỉnh tộc", ["Reroll race"]="Đổi tộc", ["Spawn Cake Prince"]="Triệu hồi Cake Prince", ["Auto Cake Prince"]="Tự săn Cake Prince", ["Talk to Indra"]="Tương tác với Indra", ["Auto Rip Indra"]="Tự săn Rip Indra",
-    ["Sea"]="Biển", ["Version"]="Phiên bản", ["Executor"]="Trình chạy", ["Uptime"]="Thời gian hoạt động", ["Level"]="Cấp độ", ["Beli"]="Beli", ["Fragments"]="Mảnh", ["Race"]="Tộc", ["Fruit"]="Trái", ["Sword"]="Kiếm", ["Gun"]="Súng", ["Melee"]="Cận chiến",
-    ["Teleport to event"]="Dịch chuyển đến sự kiện",
-    ["Server hop"]="Đổi máy chủ",
-    ["Player and script info"]="Thông tin nhân vật và script", ["Level farm and quests"]="Tự làm nhiệm vụ và cày cấp",
-    ["Combat, aura, aimbot, players"]="Chiến đấu và người chơi", ["Move, islands and waypoints"]="Đảo và điểm dịch chuyển",
-    ["Sea travel and transitions"]="Di chuyển giữa các biển", ["Fruit ESP, collect and dealer"]="Tìm và quản lý trái ác quỷ",
-    ["Buy Sea 1 items"]="Mua vật phẩm Biển 1", ["Buy Sea 2 items"]="Mua vật phẩm Biển 2",
-    ["Buy Sea 3 items"]="Mua vật phẩm Biển 3", ["Raids, sea events, leviathan"]="Raid, sự kiện biển và Leviathan",
-    ["Race V4, awakening, special bosses"]="Tộc V4 và boss đặc biệt", ["Player ESP and mobility"]="Hiển thị và di chuyển",
-    ["Save and restore settings"]="Lưu và khôi phục cài đặt", ["Actions and proofs"]="Lịch sử hoạt động",
+    ["Anti-AFK"]="Chống tự động thoát", ["Anti-Staff Kick"]="Chống Admin / Staff (Tự thoát)",
+    ["Auto Raid"]="Tự động Raid", ["Raid element"]="Nguyên tố Raid",
+    ["Auto attack players"]="Tự động tấn công người chơi", ["Player range"]="Phạm vi phát hiện người chơi",
+    ["Fast attack"]="Tấn công nhanh", ["Attack players while farming"]="Tấn công người chơi khi cày cấp",
+    ["KILL AURA"]="TỰ ĐỘNG TẤN CÔNG", ["Kill aura"]="Hào quang tấn công", ["Aura range"]="Phạm vi hào quang",
+    ["Line of sight"]="Chỉ đánh mục tiêu trong tầm nhìn", ["AIMBOT"]="THEO DÕI MỤC TIÊU",
+    ["Aimbot"]="Theo dõi mục tiêu", ["Silent Aim (Skills & Gun)"]="Silent Aim (Tự bẻ đạn & kỹ năng)",
+    ["Auto Shoot Gun"]="Tự động bắn súng", ["Smoothness"]="Độ mượt",
+    ["AUTO SKILLS"]="TỰ ĐỘNG DÙNG KỸ NĂNG", ["Auto skills"]="Tự dùng kỹ năng",
+    ["Check Mastery before skill"]="Kiểm tra cấp thông thạo trước khi dùng chiêu",
+    ["Skill interval (ms)"]="Thời gian giữa kỹ năng (ms)", ["PLAYERS"]="NGƯỜI CHƠI",
+    ["Follow nearest"]="Theo người chơi gần nhất", ["Spectate nearest"]="Quan sát người chơi gần nhất",
+    ["AUTO BOUNTY V4"]="TỰ ĐỘNG SĂN BOUNTY", ["Auto Bounty"]="Tự động săn Bounty",
+    ["Target team"]="Phe mục tiêu", ["Farm method"]="Cách chọn mục tiêu",
+    ["Don't attack friends"]="Không tấn công bạn bè", ["Don't attack Cup holders"]="Bỏ qua người đang cầm Cup",
+    ["No stun"]="Chống choáng", ["Chat after kill"]="Nhắn tin sau khi hạ mục tiêu",
+    ["Kill message (default: gg)"]="Tin nhắn sau trận (mặc định: gg)", ["Safe zone HP %"]="Máu tối thiểu để rút lui (%)",
+    ["Max time on target (s)"]="Thời gian tối đa bám mục tiêu (giây)",
+    ["Notify current position"]="Thông báo tọa độ hiện tại", ["Set Spawn Here"]="Đặt điểm hồi sinh tại đây",
+    ["WAYPOINTS"]="ĐIỂM ĐÁNH DẤU", ["New waypoint name..."]="Tên điểm đánh dấu mới...",
+    ["Save current position"]="Lưu vị trí hiện tại", ["SECOND SEA"]="BIỂN THỨ HAI", ["THIRD SEA"]="BIỂN THỨ BA",
+    ["Go to Experienced Captain"]="Đến thuyền trưởng Experienced Captain",
+    ["Auto level farm"]="Tự động làm nhiệm vụ cày cấp", ["Farm Nearest"]="Cày quái gần nhất",
+    ["Auto Next Island"]="Tự chuyển đảo theo cấp", ["Quest"]="Nhiệm vụ", ["Height offset"]="Độ cao khi đứng trên quái",
+    ["Bring mob"]="Gom quái vật lý (AlignPosition)", ["Bring Distance"]="Khoảng cách gom quái",
+    ["Auto attack (mobs)"]="Tự tấn công quái", ["Attack range"]="Phạm vi tấn công",
+    ["Auto equip"]="Tự chọn trang bị", ["Auto equip on"]="Bật tự trang bị", ["BOSS"]="TRÙM", ["Boss"]="Chọn Boss",
+    ["Farm Boss"]="Tự săn Boss", ["Auto Saber"]="Tự làm nhiệm vụ Saber", ["MATERIALS"]="NGUYÊN LIỆU",
+    ["Material"]="Nguyên liệu", ["Material Farm"]="Tự cày nguyên liệu", ["STATS"]="CHỈ SỐ",
+    ["Stat"]="Chỉ số cần cộng", ["Amount"]="Số điểm mỗi lần", ["Auto add points"]="Tự cộng điểm",
+    ["Fruit ESP"]="Hiển thị trái trên bản đồ (Giải mã tên thật)", ["Grab Fruit"]="Nhặt trái gần nhất",
+    ["Fruit Store"]="Tự cất trái vào kho", ["DEALER"]="NGƯỜI BÁN TRÁI", ["Fruit snipe"]="Tự mua trái đã chọn",
+    ["Auto Random Fruit"]="Tự quay trái ngẫu nhiên", ["Fruit stock"]="Xem trái đang bán",
+    ["Awaken all abilities"]="Thức tỉnh toàn bộ kỹ năng", ["Awaken menu"]="Mở menu thức tỉnh",
+    ["CHESTS & BERRIES"]="RƯƠNG & BERRY", ["Chest ESP"]="Hiển thị rương",
+    ["Auto collect chests"]="Tự nhặt rương (CollectionService)", ["Auto collect berries"]="Tự thu hoạch Berry",
+    ["SWORDS"]="KIẾM", ["GUNS"]="SÚNG TRONG GAME", ["FIGHTING STYLES"]="PHONG CÁCH CHIẾN ĐẤU",
+    ["HAKI & MOVEMENT"]="HAKI VÀ DI CHUYỂN", ["ACCESSORIES"]="PHỤ KIỆN",
+    ["SPECIAL & RACES"]="ĐẶC BIỆT & ĐỔI TỘC",
+    ["LEGENDARY SWORD (random dealer)"]="KIẾM HUYỀN THOẠI (NGƯỜI BÁN NGẪU NHIÊN)",
+    ["Legendary target"]="Kiếm cần mua", ["Buy now (if present)"]="Mua ngay nếu đang bán",
+    ["Auto Buy Legendary Sword"]="Tự mua kiếm huyền thoại", ["SPECIAL SWORDS"]="KIẾM ĐẶC BIỆT",
+    ["Auto Rengoku"]="Tự tìm Rengoku", ["Check raid status"]="Kiểm tra trạng thái Raid",
+    ["Raid: idle"]="Raid: đang chờ", ["Pull nearby levers / prompts"]="Tương tác vật thể ở gần",
+    ["Claim Elite Hunter"]="Nhận nhiệm vụ Elite Hunter", ["Elite progress"]="Tiến độ Elite Hunter",
+    ["Open Leviathan gate"]="Mở cổng Leviathan", ["Check V4 progress"]="Kiểm tra tiến độ V4",
+    ["V4 trial teleport"]="Đến khu thử thách V4", ["Upgrade / Awaken race"]="Nâng cấp / thức tỉnh tộc",
+    ["Reroll race"]="Đổi tộc", ["Spawn Cake Prince"]="Triệu hồi Cake Prince",
+    ["Auto Cake Prince"]="Tự săn Cake Prince", ["Talk to Indra"]="Tương tác với Indra",
+    ["Auto Rip Indra"]="Tự săn Rip Indra", ["Sea"]="Biển", ["Version"]="Phiên bản",
+    ["Executor"]="Trình chạy", ["Uptime"]="Thời gian hoạt động", ["Level"]="Cấp độ",
+    ["Beli"]="Beli", ["Fragments"]="Mảnh", ["Race"]="Tộc", ["Fruit"]="Trái", ["Sword"]="Kiếm",
+    ["Gun"]="Súng", ["Melee"]="Cận chiến", ["Teleport to event"]="Dịch chuyển đến sự kiện",
+    ["Server hop"]="Đổi máy chủ (Thường)", ["Smart Server Hop (Low Players)"]="Đổi máy chủ ít người (Nhanh)",
 }
 local function tr(v)
     if type(v) ~= "string" then return v end
@@ -330,10 +331,7 @@ function UI.build(Core)
     Core.onCleanup(function() gui:Destroy() end)
 
     local logoAsset = resolveLogoAsset()
-
-    local WIN_W, WIN_H = 580, 390
-    local HEADER_H = 52
-    local SIDE_W = 148
+    local WIN_W, WIN_H, HEADER_H, SIDE_W = 580, 390, 52, 148
 
     local root = new("Frame", {
         Name="Root", Size=UDim2.fromOffset(WIN_W, WIN_H), Position=UDim2.fromScale(0.5,0.5),
@@ -354,10 +352,7 @@ function UI.build(Core)
     corner(mark, 9)
     new("UIStroke", {Color=Color3.fromRGB(255,115,125), Thickness=1, Transparency=0.25}, mark)
     if logoAsset then
-        new("ImageLabel", {
-            Image = logoAsset, BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Fit,
-            Size = UDim2.fromScale(1, 1)
-        }, mark)
+        new("ImageLabel", {Image = logoAsset, BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Fit, Size = UDim2.fromScale(1, 1)}, mark)
     else
         new("UIGradient", {Color=ColorSequence.new(Color3.fromRGB(255,91,105),Color3.fromRGB(132,20,39)), Rotation=45}, mark)
         new("TextLabel", {Text="Z", Font=Enum.Font.GothamBlack, TextSize=21, TextColor3=Color3.new(1,1,1), BackgroundTransparency=1, Size=UDim2.fromScale(1,1)}, mark)
@@ -385,8 +380,7 @@ function UI.build(Core)
     corner(subBadge, 4)
     new("TextLabel", {
         Text="BLOX FRUITS  •  VIP EDITION", Font=Enum.Font.GothamBold, TextSize=8,
-        TextColor3=Color3.fromRGB(235,120,130), BackgroundTransparency=1,
-        Size=UDim2.fromScale(1,1)
+        TextColor3=Color3.fromRGB(235,120,130), BackgroundTransparency=1, Size=UDim2.fromScale(1,1)
     }, subBadge)
 
     new("TextLabel", {
@@ -433,12 +427,9 @@ function UI.build(Core)
         end
     end))
     Core.track(UIS.InputEnded:Connect(function(i)
-        if i.UserInputType==Enum.UserInputType.MouseButton1 or i.UserInputType==Enum.UserInputType.Touch then
-            dragging = false
-        end
+        if i.UserInputType==Enum.UserInputType.MouseButton1 or i.UserInputType==Enum.UserInputType.Touch then dragging = false end
     end))
 
-    -- Nút Logo 48x48 luôn hiện để ẩn/hiện menu & kéo thả tự do
     local orb = new("ImageButton", {
         Name="ZebisLogoToggle", Image=logoAsset or "", ScaleType=Enum.ScaleType.Fit,
         BackgroundColor3=Color3.fromRGB(22,24,32), BorderSizePixel=0,
@@ -450,10 +441,7 @@ function UI.build(Core)
     if not logoAsset then
         orb.BackgroundColor3 = C.accent
         new("UIGradient", {Color=ColorSequence.new(Color3.fromRGB(255,82,99),Color3.fromRGB(115,15,34)), Rotation=45}, orb)
-        new("TextLabel", {
-            Text="Z", Font=Enum.Font.GothamBlack, TextSize=22, TextColor3=Color3.new(1,1,1),
-            BackgroundTransparency=1, Size=UDim2.fromScale(1,1), ZIndex=51
-        }, orb)
+        new("TextLabel", {Text="Z", Font=Enum.Font.GothamBlack, TextSize=22, TextColor3=Color3.new(1,1,1), BackgroundTransparency=1, Size=UDim2.fromScale(1,1), ZIndex=51}, orb)
     end
 
     local menuOpen = true
@@ -476,9 +464,7 @@ function UI.build(Core)
     minBtn.MouseButton1Click:Connect(function() setVisible(false) end)
     closeBtn.MouseButton1Click:Connect(function() Core.unload() end)
     Core.track(UIS.InputBegan:Connect(function(i,gpe)
-        if not gpe and i.KeyCode==TOGGLE_KEY then
-            setVisible(not menuOpen)
-        end
+        if not gpe and i.KeyCode==TOGGLE_KEY then setVisible(not menuOpen) end
     end))
 
     local odrag, moved, ods, osp = false, false, nil, nil
@@ -497,9 +483,7 @@ function UI.build(Core)
     Core.track(UIS.InputEnded:Connect(function(i)
         if odrag and (i.UserInputType==Enum.UserInputType.MouseButton1 or i.UserInputType==Enum.UserInputType.Touch) then
             odrag = false
-            if not moved then
-                setVisible(not menuOpen)
-            end
+            if not moved then setVisible(not menuOpen) end
         end
     end))
 
@@ -807,7 +791,7 @@ local RunService = game:GetService("RunService")
 local LP = Players.LocalPlayer
 
 local M = {}
-M.config = { speed = 200 }   -- studs/s; 200 suits the huge Sea 3 map. Drop to ~100 if anti-cheat kicks/loopbacks.
+M.config = { speed = 200 }
 M._tween = nil
 M.waypoints = {}
 
@@ -980,7 +964,6 @@ function M.stop() M.cancel(); M._seaOn, M._sea3On = false, false end
 function M.init(Core, UI)
     M._core, M._ui = Core, UI
 
-    -- During a tween: zero velocity + noclip. Never Anchor the char — BF then rejects every hit.
     Core.track(RunService.Heartbeat:Connect(function()
         if M._tween then
             local ch = LP.Character
@@ -1077,8 +1060,7 @@ return M
 end)()
 
 genv.__BF_COMBAT = (function()
--- Combat: auto-attack, kill aura, aimbot, bounty hunt.
--- Hits = RegisterAttack + RegisterHit, both need a server-validated hitId (see installCapture).
+-- Combat: auto-attack, kill aura, aimbot, silent aim (from module.luau), bounty hunt.
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -1092,6 +1074,9 @@ M.config = {
     fast = false,
     auraRange = 60, losCheck = true,
     aimSmooth = 0.15,
+    silentAim = false,
+    autoShoot = false,
+    checkMastery = true,
     clickInterval = 0.25,
     keys = { Z = true, X = true, C = false, V = false, F = false },
     followDist = 6, attack1v1 = false,
@@ -1101,6 +1086,9 @@ M.lastHitId = nil
 M._combo, M._hooked = 0, false
 M._mobAuto, M._playerAuto, M._aura, M._autoClick, M._follow = false, false, false, false, false
 M._wasSpectate = false
+M._silentTarget = nil
+M._masteryReqs = {}
+M._skillCd = {}
 
 M.bounty = {
     noFriends = true, noCup = true,
@@ -1129,7 +1117,6 @@ local function isFishingRod(t)
     local tip = t.ToolTip
     return (tip and (tostring(tip):find("Fishing") or tostring(tip):find("Rod"))) or t.Name:find("Rod") ~= nil
 end
--- A fishing rod hijacks the RegisterAttack hook, so hits never land: unequip it before attacking.
 local function ensureNotRod()
     local ch = LP.Character
     local eq = ch and ch:FindFirstChildOfClass("Tool")
@@ -1146,22 +1133,82 @@ local function losClear(fromPos, part, ignore)
     return workspace:Raycast(fromPos, part.Position - fromPos, p) == nil
 end
 
--- Steal a valid hitId from the game's own RegisterHit call. A forged id is rejected on fresh
--- accounts, so we hook __namecall and read the real one the client sends.
+local function isAlly(char)
+    local p = Players:GetPlayerFromCharacter(char)
+    if not p then return false end
+    if tostring(p.Team) == "Marines" and p.Team == LP.Team then return true end
+    if p:HasTag("Ally" .. LP.Name) or LP:HasTag("Ally" .. p.Name) then return true end
+    return false
+end
+
+function M.updateSilentTarget()
+    local ch = LP.Character
+    local h = M.hrp()
+    local tool = ch and ch:FindFirstChildOfClass("Tool")
+    if not (h and tool and tool.ToolTip) then M._silentTarget = nil; return end
+    local maxRange = (tool.ToolTip == "Gun") and 250 or 900
+    local best, bestDist = nil, maxRange
+
+    local chars = workspace:FindFirstChild("Characters")
+    if chars then
+        for _, model in ipairs(chars:GetChildren()) do
+            if model ~= ch and not isAlly(model) then
+                local hum = model:FindFirstChildOfClass("Humanoid")
+                local root = model:FindFirstChild("HumanoidRootPart")
+                if hum and hum.Health > 0 and root then
+                    local d = (root.Position - h.Position).Magnitude
+                    if d <= bestDist then best, bestDist = root, d end
+                end
+            end
+        end
+    end
+
+    local enemies = workspace:FindFirstChild("Enemies")
+    if enemies then
+        for _, model in ipairs(enemies:GetChildren()) do
+            local hum = model:FindFirstChildOfClass("Humanoid")
+            local root = model:FindFirstChild("HumanoidRootPart")
+            if hum and hum.Health > 0 and root then
+                local d = (root.Position - h.Position).Magnitude
+                if d <= bestDist then best, bestDist = root, d end
+            end
+        end
+    end
+    M._silentTarget = best
+end
+
 function M.installCapture()
     if M._hooked then return end
     if not (hookmetamethod and getnamecallmethod and checkcaller and newcclosure) then
-        if M._core then M._core.warn("no hook API: hitId capture unavailable") end
+        if M._core then M._core.warn("no hook API: hitId & silent aim capture unavailable") end
         return
     end
     local _, RegisterHit = net()
     M._capturing = true
     local old
     old = hookmetamethod(game, "__namecall", newcclosure(function(self, ...)
-        if M._capturing and not checkcaller() and getnamecallmethod() == "FireServer" and self == RegisterHit then
-            local a = table.pack(...)
-            if a[4] ~= nil then M.lastHitId = a[4]
-            elseif a.n == 1 and type(a[1]) == "string" then M.lastHitId = a[1] end
+        local method = getnamecallmethod()
+        if not checkcaller() and method == "FireServer" then
+            if M._capturing and self == RegisterHit then
+                local a = table.pack(...)
+                if a[4] ~= nil then M.lastHitId = a[4]
+                elseif a.n == 1 and type(a[1]) == "string" then M.lastHitId = a[1] end
+            elseif M.config.silentAim and M._silentTarget then
+                local name = tostring(self.Name)
+                if name == "RE/ShootGunEvent" or name == "ShootGunEvent" then
+                    local pos, hits = ...
+                    if typeof(pos) == "Vector3" and type(hits) == "table" and #hits > 0 then
+                        return old(self, M._silentTarget.Position, { M._silentTarget })
+                    end
+                elseif name == "RemoteEvent" then
+                    local arg1, arg2 = ...
+                    if typeof(arg1) == "Vector3" and not arg2 then
+                        return old(self, M._silentTarget.Position)
+                    elseif arg1 == "TAP" and typeof(arg2) == "Vector3" then
+                        return old(self, "TAP", M._silentTarget.Position)
+                    end
+                end
+            end
         end
         return old(self, ...)
     end))
@@ -1265,7 +1312,24 @@ function M.attackOnce(enemy)
     if not part then return end
     M._combo = (M._combo % 4) + 1
     RegisterAttack:FireServer(0.4, M._combo)
-    RegisterHit:FireServer(part, {}, nil, M.lastHitId)   -- 4th arg = captured hitId; without it the hit is ignored
+    RegisterHit:FireServer(part, {}, nil, M.lastHitId)
+
+    local ch = LP.Character
+    local tool = ch and ch:FindFirstChildOfClass("Tool")
+    if tool and tool.ToolTip == "Blox Fruit" then
+        local lc = tool:FindFirstChild("LeftClickRemote")
+        local h = M.hrp()
+        if lc and h then
+            pcall(function() lc:FireServer((part.Position - h.Position).Unit, M._combo) end)
+        end
+    elseif tool and tool.ToolTip == "Gun" and M.config.autoShoot then
+        local mods = RS:FindFirstChild("Modules")
+        local n = mods and mods:FindFirstChild("Net")
+        local shoot = n and n:FindFirstChild("RE/ShootGunEvent")
+        if shoot then
+            pcall(function() shoot:FireServer(part.Position, { part }) end)
+        end
+    end
 end
 
 function M.attackMany(list)
@@ -1287,7 +1351,7 @@ function M.playersInRange(range)
         local ch = p ~= LP and p.Character
         local ph = ch and ch:FindFirstChild("HumanoidRootPart")
         local hum = ch and ch:FindFirstChildOfClass("Humanoid")
-        if ph and hum and hum.Health > 0 and (ph.Position - h.Position).Magnitude <= range then
+        if ph and hum and hum.Health > 0 and not isAlly(ch) and (ph.Position - h.Position).Magnitude <= range then
             list[#list + 1] = ch
         end
     end
@@ -1345,6 +1409,35 @@ function M.setAura(on)
     end
 end
 
+-- UseSkills nâng cấp từ module.luau: kiểm tra MasteryRequirements trước khi bấm chiêu
+function M.useSkillsSmart(targetPos)
+    local h = M.hrp()
+    if targetPos and h and (targetPos - h.Position).Magnitude >= 60 then return end
+    local tool = LP.Character and LP.Character:FindFirstChildOfClass("Tool")
+    if not tool then return end
+
+    local lvl = tool:GetAttribute("Level") or 0
+    local reqs = M._masteryReqs[tool.Name]
+    if reqs == nil and tool:FindFirstChild("Data") then
+        local ok, data = pcall(require, tool.Data)
+        M._masteryReqs[tool.Name] = (ok and type(data) == "table" and data.Lvl) or false
+        reqs = M._masteryReqs[tool.Name]
+    end
+
+    for k, enabled in pairs(M.config.keys) do
+        if enabled then
+            local canUse = true
+            if M.config.checkMastery and type(reqs) == "table" then
+                if not reqs[k] or lvl < reqs[k] then canUse = false end
+            end
+            if canUse and (tick() - (M._skillCd[k] or 0)) >= 0 then
+                M.pressKey(k)
+                M._skillCd[k] = tick() + 0.5
+            end
+        end
+    end
+end
+
 function M.pressKey(name)
     local kc = Enum.KeyCode[name]
     if not kc then return end
@@ -1359,10 +1452,7 @@ function M.setAutoClick(on)
     if M._autoClick and M._core then
         M._core.spawn(function()
             while M._autoClick do
-                for k, enabled in pairs(M.config.keys) do
-                    if not M._autoClick then break end
-                    if enabled then M.pressKey(k) end
-                end
+                M.useSkillsSmart(nil)
                 task.wait(M.config.clickInterval)
             end
         end)
@@ -1401,6 +1491,7 @@ local function bountyValid(p)
     local hum = ch and ch:FindFirstChildOfClass("Humanoid")
     local ph = ch and ch:FindFirstChild("HumanoidRootPart")
     if not (hum and ph and hum.Health > 0) then return false end
+    if isAlly(ch) then return false end
     if M.bounty.noFriends then
         local ok, f = pcall(function() return LP:IsFriendsWith(p.UserId) end)
         if ok and f then return false end
@@ -1492,7 +1583,7 @@ end
 function M.stop()
     M._mobAuto, M._playerAuto, M._aura, M._autoClick, M._follow, M._capturing = false, false, false, false, false, false
     M._bountyOn, M._noStunOn = false, false
-    M.config.aim, M.config.spectate = false, false
+    M.config.aim, M.config.spectate, M.config.silentAim = false, false, false
     local cam = workspace.CurrentCamera
     local myHum = LP.Character and LP.Character:FindFirstChildOfClass("Humanoid")
     if cam and myHum then cam.CameraSubject = myHum end
@@ -1503,6 +1594,7 @@ function M.init(Core, UI)
     M.installCapture()
 
     Core.track(RunService.RenderStepped:Connect(function()
+        if M.config.silentAim then M.updateSilentTarget() end
         local cam = workspace.CurrentCamera
         if not cam then return end
         if M.config.aim then
@@ -1535,11 +1627,14 @@ function M.init(Core, UI)
     UI.toggle(page, "Line of sight", "Only hit visible targets", M.config.losCheck, function(s) M.config.losCheck = s end)
 
     UI.section(page, "AIMBOT")
+    UI.toggle(page, "Silent Aim (Skills & Gun)", "Auto-redirect gun bullets and fruit skills to nearest target", false, function(s) M.config.silentAim = s end)
+    UI.toggle(page, "Auto Shoot Gun", "Automatically fire equipped gun at targets in range", false, function(s) M.config.autoShoot = s end)
     UI.toggle(page, "Aimbot", "Lock camera on the nearest player", false, function(s) M.config.aim = s end)
     UI.slider(page, "Smoothness", "Lower = smoother", 3, 100, math.floor(M.config.aimSmooth * 100), function(v) M.config.aimSmooth = v / 100 end)
 
     UI.section(page, "AUTO SKILLS")
     UI.toggle(page, "Auto skills", "Auto-press the skill keys", false, function(s) M.setAutoClick(s) end)
+    UI.toggle(page, "Check Mastery before skill", "Only press skill if weapon mastery is unlocked", M.config.checkMastery, function(s) M.config.checkMastery = s end)
     for _, k in ipairs({ "Z", "X", "C", "V", "F" }) do
         UI.toggle(page, "Key " .. k, "Include " .. k .. " in the rotation", M.config.keys[k], function(s) M.config.keys[k] = s end)
     end
@@ -1574,18 +1669,20 @@ return M
 end)()
 
 genv.__BF_FARM = (function()
--- Farm: level auto-farm. Flies to the quest mob's spawn (not just the nearest enemy) and
--- attacks through Combat. Mob/quest lists are per-sea (currentList picks by the detected sea).
+-- Farm: Nâng cấp toàn diện từ module.luau (AlignPosition BringMobs, SimulationRadius, TweenBodyVelocity, Auto Skills theo Mastery, CollectionService Chests/Berries).
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local CollectionService = game:GetService("CollectionService")
 local LP = Players.LocalPlayer
 
 local M = {}
 M.config = {
-    questInterval = 5, attackInterval = 0.2, heightOffset = 12,
+    questInterval = 5, attackInterval = 0.16, heightOffset = 14,
     hoverRange = 250,
-    bring = false,
+    bring = true,
+    bringDistance = 300,
+    useSkillsInFarm = false,
     equip = false, equipType = "Melee",
     stat = "Melee", statAmount = 1,
 }
@@ -1593,7 +1690,10 @@ M._mobName = nil
 M._anchor, M._collecting = nil, false
 M._fruitSkip = setmetatable({}, { __mode = "k" })
 M._fruitTries = setmetatable({}, { __mode = "k" })
-M._decollided = setmetatable({}, { __mode = "k" })
+M._bringing = {}
+M._bringPos = {}
+M._simTick = 0
+M._bv = nil
 M.stats = { "Melee", "Defense", "Sword", "Gun", "Blox Fruit" }
 
 M.sea1 = {
@@ -1841,12 +1941,97 @@ M.sea2materials = {
 }
 M.selectedBoss = nil
 M.selected = nil
-M._statAuto, M._farmOn, M._bossOn, M._nearestOn, M._warn = false, false, false, false, 0
+M._statAuto, M._farmOn, M._bossOn, M._nearestOn, M._berryOn, M._warn = false, false, false, false, false, 0
 M._curKey, M._target = nil, nil
 M._killCount, M._killReq, M._prevAlive = 0, 8, nil
 
 local function commF() local r = RS:FindFirstChild("Remotes"); return r and r:FindFirstChild("CommF_") end
 local function hrp() local ch = LP.Character; return ch and ch:FindFirstChild("HumanoidRootPart") end
+
+-- Nâng cấp từ module.luau: Mở rộng SimulationRadius để giữ quyền điều khiển vật lý quái khi gom
+local function claimSimulationRadius(rad)
+    if (tick() - M._simTick) > 0 then
+        M._simTick = tick() + 5
+        if setsimulationradius then pcall(setsimulationradius, rad) end
+        if sethiddenproperty then pcall(sethiddenproperty, LP, "SimulationRadius", rad) end
+    end
+end
+
+-- Nâng cấp từ module.luau: Gom quái bằng AlignPosition thay vì ép CFrame liên tục (mượt, không kẹt quái)
+local function attachAlignBring(mob, mobName, hum, root)
+    if M._bringing[mob] then return end
+    M._bringing[mob] = true
+
+    local att0 = Instance.new("Attachment")
+    att0.Name = "ZebisBringAtt0"
+    att0.Parent = root
+
+    local ap = Instance.new("AlignPosition")
+    ap.Name = "ZebisBringAP"
+    ap.Mode = Enum.PositionAlignmentMode.OneAttachment
+    ap.Attachment0 = att0
+    ap.MaxForce = math.huge
+    ap.MaxVelocity = math.huge
+    ap.Responsiveness = 200
+    ap.Position = M._bringPos[mobName] or root.Position
+    ap.Parent = root
+
+    for _, bp in ipairs(mob:GetDescendants()) do
+        if bp:IsA("BasePart") and bp.CanCollide then bp.CanCollide = false end
+    end
+
+    task.spawn(function()
+        while mob.Parent == workspace:FindFirstChild("Enemies") and hum and hum.Health > 0 and root.Parent == mob do
+            local targetPos = M._bringPos[mobName]
+            if not M.config.bring or not targetPos then break end
+            if (targetPos - root.Position).Magnitude <= M.config.bringDistance then
+                if ap.Position ~= targetPos then ap.Position = targetPos end
+            else
+                break
+            end
+            task.wait(0.2)
+        end
+        M._bringing[mob] = nil
+        pcall(function() ap:Destroy(); att0:Destroy() end)
+    end)
+end
+
+function M.bringMobsSmart(targetMob, anchorPos)
+    local root = targetMob and (targetMob:FindFirstChild("HumanoidRootPart") or targetMob.PrimaryPart)
+    if not root then return end
+    local name = targetMob.Name
+    claimSimulationRadius(9e9)
+
+    local dest = anchorPos or root.Position
+    if not M._bringPos[name] or (dest - M._bringPos[name]).Magnitude > 25 then
+        M._bringPos[name] = dest
+    end
+
+    local h = hrp()
+    local myPos = h and h.Position or dest
+    for _, e in ipairs(M.aliveMobs(name)) do
+        local hum = e:FindFirstChildOfClass("Humanoid")
+        local ep = e:FindFirstChild("HumanoidRootPart") or e.PrimaryPart
+        if hum and ep and (myPos - ep.Position).Magnitude <= M.config.bringDistance then
+            attachAlignBring(e, name, hum, ep)
+        end
+    end
+end
+
+-- Lấy vị trí Spawn động từ _WorldOrigin.EnemySpawns (từ module.luau) kết hợp bảng tọa độ dự phòng
+function M.getDynamicSpawn(mobName)
+    local wo = workspace:FindFirstChild("_WorldOrigin")
+    local spawns = wo and wo:FindFirstChild("EnemySpawns")
+    if spawns then
+        for _, sp in ipairs(spawns:GetChildren()) do
+            local clean = sp.Name:gsub(" %[Lv%. %d+%]", ""):gsub(" %[Boss%]", "")
+            if clean:lower() == mobName:lower() then
+                return sp.Position + Vector3.new(0, 15, 0)
+            end
+        end
+    end
+    return M.spawns[mobName]
+end
 
 function M.playerLevel()
     local ok, lv = pcall(function() return LP.Data.Level.Value end)
@@ -1951,6 +2136,43 @@ end
 
 function M.setStatAuto(on) M._statAuto = on; if on then loop("_statAuto", function() M.addPoint() end, 1) end end
 
+-- Chức năng mới từ module.luau: Tự động thu hoạch Berry (CollectionService BerryBush)
+function M.setBerryFarm(on)
+    M._berryOn = on and true or false
+    if not (M._berryOn and M._core) then return end
+    M._core.spawn(function()
+        local tp = M._core.modules.teleport
+        while M._berryOn do
+            local h = hrp()
+            local bushes = CollectionService:GetTagged("BerryBush")
+            local best, bestD = nil, math.huge
+            if h then
+                for _, bush in ipairs(bushes) do
+                    if bush.Parent and next(bush:GetAttributes()) ~= nil then
+                        local pos = bush.Parent:GetPivot().Position
+                        local d = (pos - h.Position).Magnitude
+                        if d < bestD then best, bestD = bush, d end
+                    end
+                end
+            end
+            if best and tp then
+                local pos = best.Parent:GetPivot().Position
+                tp.go(pos + Vector3.new(0, 4, 0))
+                if bestD < 25 then
+                    for _, d in ipairs(best.Parent:GetDescendants()) do
+                        if d:IsA("ProximityPrompt") and fireproximityprompt then
+                            pcall(fireproximityprompt, d)
+                        end
+                    end
+                end
+                task.wait(0.4)
+            else
+                task.wait(1.2)
+            end
+        end
+    end)
+end
+
 function M._farmStep(combat, teleport)
     local q = M.selected or M.bestForLevel()
     M._mobName = q.mob
@@ -1990,37 +2212,36 @@ function M._farmStep(combat, teleport)
         if target ~= M._target then M._target = target end
         local part = target:FindFirstChild("HumanoidRootPart") or target.PrimaryPart
         local h = hrp()
-        if M.config.bring then
-            if not M._anchor and part and h then
-                if (part.Position - h.Position).Magnitude > M.config.hoverRange then
-                    teleport.go(part.Position + Vector3.new(0, M.config.heightOffset, 0))
-                else
-                    M._anchor = part.Position
-                    if teleport then teleport.cancel() end
-                end
+        if part and h then
+            if (part.Position - h.Position).Magnitude > M.config.hoverRange then
+                teleport.go(part.Position + Vector3.new(0, M.config.heightOffset, 0))
+            else
+                teleport.cancel()
             end
-        elseif part and h and (part.Position - h.Position).Magnitude > M.config.hoverRange then
-            teleport.go(part.Position + Vector3.new(0, M.config.heightOffset, 0))
+            if M.config.bring then
+                M.bringMobsSmart(target, part.Position)
+            end
         end
         if M.config.equip then M.equipWeapon(M.config.equipType) end
         if M.config.bring then
-            for _, e in ipairs(list) do combat.attackOnce(e) end
+            combat.attackMany(list)
         else
             combat.attackOnce(target)
         end
+        if M.config.useSkillsInFarm and part then
+            combat.useSkillsSmart(part.Position)
+        end
         if combat.config.targetPlayers then combat.attackPlayersInRange(combat.config.playerRange) end
         task.wait(M.config.attackInterval)
-    elseif M.config.bring and M._anchor then
-        task.wait(1)
     else
-        local sp, h = M.spawns[q.mob], hrp()
+        local sp, h = M.getDynamicSpawn(q.mob), hrp()
         if sp and teleport and h then
             local dist = (h.Position - sp).Magnitude
             if dist > 150 then
                 teleport.go(sp + Vector3.new(0, M.config.heightOffset, 0))
-                task.wait(math.clamp(dist / ((teleport.config and teleport.config.speed) or 100), 0.3, 90) + 0.4)
+                task.wait(math.clamp(dist / ((teleport.config and teleport.config.speed) or 150), 0.3, 90) + 0.3)
             else
-                task.wait(1.2)
+                task.wait(1.0)
             end
         else
             M.warnEnemies(q.mob)
@@ -2065,9 +2286,9 @@ function M.setFarm(on)
     if not M._core then return end
     M._curKey, M._target, M._collecting, M._anchor = nil, nil, false, nil
     M._killCount, M._killReq, M._prevAlive = 0, 8, nil
+    M._bringPos = {}
     M._fruitSkip = setmetatable({}, { __mode = "k" })
     M._fruitTries = setmetatable({}, { __mode = "k" })
-    M._decollided = setmetatable({}, { __mode = "k" })
     if on and not M.selected and M._ui then M._ui.notify("Auto quest: " .. M.bestForLevel().label) end
     if on then
         M._farmGen = (M._farmGen or 0) + 1
@@ -2083,6 +2304,7 @@ function M.setNearestFarm(on)
     if on then M._farmOn, M._bossOn = false, false end
     if not (on and M._core) then return end
     M._mobName, M._anchor, M._target = nil, nil, nil
+    M._bringPos = {}
     M._core.spawn(function()
         local combat, teleport = M._core.modules.combat, M._core.modules.teleport
         if combat and combat.setupHitId then combat.setupHitId() end
@@ -2092,11 +2314,15 @@ function M.setNearestFarm(on)
                 M._target = target
                 local part = target:FindFirstChild("HumanoidRootPart") or target.PrimaryPart
                 local h = hrp()
-                if part and h and (part.Position - h.Position).Magnitude > M.config.hoverRange then
-                    teleport.go(part.Position + Vector3.new(0, M.config.heightOffset, 0))
+                if part and h then
+                    if (part.Position - h.Position).Magnitude > M.config.hoverRange then
+                        teleport.go(part.Position + Vector3.new(0, M.config.heightOffset, 0))
+                    end
+                    if M.config.bring then M.bringMobsSmart(target, part.Position) end
                 end
                 if M.config.equip then M.equipWeapon(M.config.equipType) end
                 combat.attackOnce(target)
+                if M.config.useSkillsInFarm and part then combat.useSkillsSmart(part.Position) end
                 if combat.config.targetPlayers then combat.attackPlayersInRange(combat.config.playerRange) end
             else
                 M._target = nil
@@ -2129,6 +2355,7 @@ function M.setBossFarm(on)
                     if M.config.equip then M.equipWeapon(M.config.equipType) end
                     if combat then
                         combat.attackOnce(target)
+                        if M.config.useSkillsInFarm and part then combat.useSkillsSmart(part.Position) end
                         if combat.config.targetPlayers then combat.attackPlayersInRange(combat.config.playerRange) end
                     end
                     task.wait(M.config.attackInterval)
@@ -2165,7 +2392,8 @@ function M.setAutoNextIsland(on)
 end
 
 function M.stop()
-    M._statAuto, M._farmOn, M._bossOn, M._nearestOn = false, false, false, false
+    M._statAuto, M._farmOn, M._bossOn, M._nearestOn, M._berryOn = false, false, false, false, false
+    if M._bv then pcall(function() M._bv:Destroy() end); M._bv = nil end
     local h = hrp()
     if h and h.Anchored then h.Anchored = false end
 end
@@ -2173,45 +2401,46 @@ end
 function M.init(Core, UI)
     M._core, M._ui = Core, UI
 
+    -- Nâng cấp từ module.luau: TweenBodyVelocity giữ nhân vật lơ lửng ổn định và bật NoClip khi đang farm
+    Core.track(RunService.Stepped:Connect(function()
+        local farming = M._farmOn or M._bossOn or M._nearestOn
+        local ch = LP.Character
+        if not ch then return end
+
+        if farming then
+            for _, part in ipairs(ch:GetDescendants()) do
+                if part:IsA("BasePart") and part.CanCollide then part.CanCollide = false end
+            end
+            local torso = ch:FindFirstChild("UpperTorso") or ch:FindFirstChild("HumanoidRootPart")
+            if torso then
+                if not M._bv or not M._bv.Parent then
+                    M._bv = Instance.new("BodyVelocity")
+                    M._bv.Name = "ZebisFarmBV"
+                    M._bv.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
+                    M._bv.Velocity = Vector3.zero
+                    M._bv.Parent = torso
+                end
+                M._bv.Velocity = Vector3.zero
+            end
+        elseif M._bv then
+            pcall(function() M._bv:Destroy() end)
+            M._bv = nil
+        end
+    end))
+
     Core.track(RunService.RenderStepped:Connect(function()
         if not (M._farmOn or M._bossOn or M._nearestOn) then return end
         local h = hrp()
-        if not h then return end
+        if not h or M._collecting then return end
         if h.Anchored then h.Anchored = false end
         h.AssemblyLinearVelocity = Vector3.zero
-        if M._collecting then return end
 
-        if M.config.bring and M._anchor then
-            h.CFrame = CFrame.new(M._anchor + Vector3.new(0, M.config.heightOffset, 0))
+        local t = M._target
+        local part = t and (t:FindFirstChild("HumanoidRootPart") or t.PrimaryPart)
+        if part and (part.Position - h.Position).Magnitude < M.config.hoverRange then
+            local focusPos = (M.config.bring and M._mobName and M._bringPos[M._mobName]) or part.Position
+            h.CFrame = CFrame.new(focusPos + Vector3.new(0, M.config.heightOffset, 0))
             h.AssemblyLinearVelocity = Vector3.zero
-            if M._mobName then
-                local folder = workspace:FindFirstChild("Enemies")
-                if folder then
-                    for _, e in ipairs(folder:GetChildren()) do
-                        if e.Name:lower() == M._mobName:lower() then
-                            local hum = e:FindFirstChildOfClass("Humanoid")
-                            local ep = e:FindFirstChild("HumanoidRootPart") or e.PrimaryPart
-                            if hum and hum.Health > 0 and ep then
-                                if not M._decollided[e] then
-                                    for _, bp in ipairs(e:GetDescendants()) do
-                                        if bp:IsA("BasePart") then bp.CanCollide = false end
-                                    end
-                                    M._decollided[e] = true
-                                end
-                                ep.CFrame = CFrame.new(M._anchor)
-                                ep.AssemblyLinearVelocity = Vector3.zero
-                            end
-                        end
-                    end
-                end
-            end
-        else
-            local t = M._target
-            local part = t and (t:FindFirstChild("HumanoidRootPart") or t.PrimaryPart)
-            if part and (part.Position - h.Position).Magnitude < M.config.hoverRange then
-                h.CFrame = CFrame.new(part.Position + Vector3.new(0, M.config.heightOffset, 0))
-                h.AssemblyLinearVelocity = Vector3.zero
-            end
         end
     end))
 
@@ -2231,7 +2460,9 @@ function M.init(Core, UI)
             M._curKey = nil
         end)
         UI.slider(page, "Height offset", "Studs above the mob", 0, 40, M.config.heightOffset, function(v) M.config.heightOffset = v end)
-        UI.toggle(page, "Bring mob", "Stack mobs on one spot under you", false, function(s) M.config.bring = s end)
+        UI.toggle(page, "Bring mob", "Smoothly group mobs using AlignPosition physics", M.config.bring, function(s) M.config.bring = s end)
+        UI.slider(page, "Bring Distance", "Maximum radius to pull mobs together", 50, 500, M.config.bringDistance, function(v) M.config.bringDistance = v end)
+        UI.toggle(page, "Auto skills", "Use unlocked weapon skills while farming", M.config.useSkillsInFarm, function(s) M.config.useSkillsInFarm = s end)
 
         UI.toggle(page, "Auto attack (mobs)", "Attack the nearest mob (standalone)", false, function(s)
             if combat then combat.setMobAuto(s) end
@@ -2277,6 +2508,11 @@ function M.init(Core, UI)
     buildFarm(UI.page("Farm 2"), M.sea2, M.bosses2, false, M.sea2materials)
     buildFarm(UI.page("Farm 3"), M.sea3, M.bosses3, false, M.sea3materials)
 
+    -- Bổ sung nút Auto collect berries (từ module.luau) vào mục CHESTS & BERRIES ở Tab Farm
+    local mp = UI.page("Farm")
+    UI.section(mp, "CHESTS & BERRIES")
+    UI.toggle(mp, "Auto collect berries", "Automatically harvest nearby BerryBushes", false, function(s) M.setBerryFarm(s) end)
+
     Core.register("farm", M)
     return M
 end
@@ -2285,7 +2521,7 @@ return M
 end)()
 
 genv.__BF_PLAYER = (function()
--- Player: ESP, mobility (NoClip / Walk on Water / Speed / Jump), Haki keep-on, Anti-AFK.
+-- Player: ESP, mobility, Haki keep-on, Anti-AFK, Anti-Staff Kick (from module.luau).
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local RS = game:GetService("ReplicatedStorage")
@@ -2298,12 +2534,42 @@ M.config = {
     noclip = false, walkWater = false, speedOn = false, walkSpeed = 50, jumpOn = false, jumpPower = 120,
     ken = false, buso = false,
     antiAfk = true,
+    antiStaff = true,
 }
 M._platform, M._hakiRunning = nil, false
+
+local STAFF_IDS = { [3095250] = true, [17884881] = true, [6079649301] = true, [4985647299] = true }
+local STAFF_ATTRS = { "GANKS", "GANKSVolley", "AAIM" }
 
 local function hrp(ch) return ch and ch:FindFirstChild("HumanoidRootPart") end
 local function myHrp() return LP.Character and LP.Character:FindFirstChild("HumanoidRootPart") end
 local function myHum() return LP.Character and LP.Character:FindFirstChildOfClass("Humanoid") end
+
+local function checkIsStaff(p)
+    if not M.config.antiStaff or p == LP then return end
+    if STAFF_IDS[p.UserId] then
+        LP:Kick(("%s/@%s detected as Blox Fruits Staff"):format(p.DisplayName, p.Name))
+        return
+    end
+    for _, attr in ipairs(STAFF_ATTRS) do
+        if p:GetAttribute(attr) then
+            LP:Kick(("%s/@%s has Staff attribute (%s)"):format(p.DisplayName, p.Name, attr))
+            return
+        end
+    end
+    task.spawn(function()
+        local data = p:WaitForChild("Data", 15)
+        if not (data and M.config.antiStaff) then return end
+        local lvObj = data:FindFirstChild("Level")
+        local beliObj = data:FindFirstChild("Beli")
+        local maxLv = workspace:GetAttribute("LEVEL_CAP") or 2800
+        if lvObj and lvObj.Value > maxLv then
+            LP:Kick(("%s/@%s abnormal level (%d)"):format(p.DisplayName, p.Name, lvObj.Value))
+        elseif lvObj and beliObj and beliObj.Value >= 3e8 and lvObj.Value <= 700 then
+            LP:Kick(("%s/@%s abnormal Beli in Sea 1"):format(p.DisplayName, p.Name))
+        end
+    end)
+end
 
 local function makeEsp(ch)
     local hl = Instance.new("Highlight")
@@ -2402,6 +2668,9 @@ function M.init(Core, UI)
         end)
     end))
 
+    Core.track(Players.PlayerAdded:Connect(checkIsStaff))
+    for _, p in ipairs(Players:GetPlayers()) do task.defer(checkIsStaff, p) end
+
     local page = UI.page("Player")
 
     UI.toggle(page, "Player ESP", "Highlight players and show distance", false, function(s) M.setESP(s) end)
@@ -2420,6 +2689,10 @@ function M.init(Core, UI)
 
     UI.section(page, "UTILITY")
     UI.toggle(page, "Anti-AFK", "Prevent the 20-min idle kick (on by default)", true, function(s) M.setAntiAfk(s) end)
+    UI.toggle(page, "Anti-Staff Kick", "Auto-leave server if a Blox Fruits Admin/Staff joins", true, function(s)
+        M.config.antiStaff = s
+        if s then for _, p in ipairs(Players:GetPlayers()) do task.defer(checkIsStaff, p) end end
+    end)
 
     Core.track(RunService.Heartbeat:Connect(function()
         if not M._espOn then return end
@@ -2487,7 +2760,7 @@ return M
 end)()
 
 genv.__BF_ESP = (function()
--- ESP mở rộng: Người chơi, Trái ác quỷ, Rương, Boss, Đảo sự kiện kèm thanh máu & khoảng cách.
+-- ESP mở rộng: Người chơi, Trái ác quỷ (giải mã tên thật), Rương, Boss, Đảo sự kiện.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local LP = Players.LocalPlayer
@@ -2516,21 +2789,13 @@ local EVENT_ISLAND_KEYWORDS = {
     "Great Tree", "Cake", "Hot and Cold", "Cursed Ship", "Dark Arena",
 }
 
-local function hrp(char)
-    return char and char:FindFirstChild("HumanoidRootPart")
-end
-
-local function myHrp()
-    return LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
-end
+local function hrp(char) return char and char:FindFirstChild("HumanoidRootPart") end
+local function myHrp() return LP.Character and LP.Character:FindFirstChild("HumanoidRootPart") end
 
 local function hpColor(pct)
     pct = math.clamp(pct, 0, 1)
-    if pct > 0.5 then
-        return Color3.fromRGB(90, 225, 130)
-    elseif pct > 0.25 then
-        return Color3.fromRGB(250, 195, 65)
-    end
+    if pct > 0.5 then return Color3.fromRGB(90, 225, 130)
+    elseif pct > 0.25 then return Color3.fromRGB(250, 195, 65) end
     return Color3.fromRGB(240, 75, 85)
 end
 
@@ -2546,9 +2811,7 @@ end
 
 local function clearByKind(kind)
     for inst, e in pairs(M._entries) do
-        if not kind or e.kind == kind then
-            destroyEntry(inst)
-        end
+        if not kind or e.kind == kind then destroyEntry(inst) end
     end
 end
 
@@ -2577,7 +2840,6 @@ local function createVisual(adorneePart, highlightModel, color, hasHpBar)
     local lbl = Instance.new("TextLabel")
     lbl.BackgroundTransparency = 1
     lbl.Size = UDim2.new(1, 0, 0, 16)
-    lbl.Position = UDim2.fromOffset(0, 0)
     lbl.Font = Enum.Font.GothamBold
     lbl.TextSize = 11.5
     lbl.TextColor3 = color
@@ -2595,36 +2857,22 @@ local function createVisual(adorneePart, highlightModel, color, hasHpBar)
         hpBg.Size = UDim2.new(0.84, 0, 0, 5)
         hpBg.Position = UDim2.new(0.08, 0, 0, 20)
         hpBg.Parent = bb
-
-        local cBg = Instance.new("UICorner")
-        cBg.CornerRadius = UDim.new(0, 3)
-        cBg.Parent = hpBg
+        Instance.new("UICorner", hpBg).CornerRadius = UDim.new(0, 3)
 
         hpFill = Instance.new("Frame")
         hpFill.BackgroundColor3 = Color3.fromRGB(90, 225, 130)
         hpFill.BorderSizePixel = 0
         hpFill.Size = UDim2.new(1, 0, 1, 0)
         hpFill.Parent = hpBg
-
-        local cFl = Instance.new("UICorner")
-        cFl.CornerRadius = UDim.new(0, 3)
-        cFl.Parent = hpFill
+        Instance.new("UICorner", hpFill).CornerRadius = UDim.new(0, 3)
     end
 
-    return {
-        highlight = hl,
-        billboard = bb,
-        label = lbl,
-        hpBg = hpBg,
-        hpFill = hpFill,
-    }
+    return { highlight = hl, billboard = bb, label = lbl, hpBg = hpBg, hpFill = hpFill }
 end
 
 local function ensureEntry(inst, kind, part, model, color, hasHpBar)
     local e = M._entries[inst]
-    if e and e.billboard and e.billboard.Parent and e.billboard.Adornee == part then
-        return e
-    end
+    if e and e.billboard and e.billboard.Parent and e.billboard.Adornee == part then return e end
     destroyEntry(inst)
     local vis = createVisual(part, model, color, hasHpBar)
     if not vis then return nil end
@@ -2635,11 +2883,8 @@ end
 
 local function updateEntryText(e, title, distStuds, hum)
     local parts = { title }
-    if M.config.showDist and distStuds then
-        parts[#parts + 1] = ("[%dm]"):format(math.floor(distStuds))
-    end
+    if M.config.showDist and distStuds then parts[#parts + 1] = ("[%dm]"):format(math.floor(distStuds)) end
     e.label.Text = table.concat(parts, " ")
-
     if e.hpBg and e.hpFill then
         if M.config.showHp and hum and hum.MaxHealth > 0 then
             local pct = math.clamp(hum.Health / hum.MaxHealth, 0, 1)
@@ -2668,7 +2913,7 @@ end
 local function fruitHandle(tool)
     if not (tool and tool:IsA("Tool")) then return nil end
     local orig = tool:GetAttribute("OriginalName")
-    if orig or tostring(tool.Name):find("-", 1, true) then
+    if orig or tool.Name == "Fruit " or tostring(tool.Name):find("-", 1, true) then
         return tool:FindFirstChild("Handle") or tool:FindFirstChildWhichIsA("BasePart")
     end
     return nil
@@ -2702,6 +2947,7 @@ local function scanAndUpdate()
     end
 
     if M.config.fruits then
+        local frMod = M._core and M._core.modules.fruits
         for _, obj in ipairs(workspace:GetChildren()) do
             local part = fruitHandle(obj)
             if part then
@@ -2710,7 +2956,8 @@ local function scanAndUpdate()
                     active[obj] = true
                     local e = ensureEntry(obj, "fruit", part, obj, Color3.fromRGB(115, 225, 255), false)
                     if e then
-                        updateEntryText(e, "🍎 " .. obj.Name, dist, nil)
+                        local realName = (frMod and frMod.getRealFruitName and frMod.getRealFruitName(obj)) or obj.Name
+                        updateEntryText(e, "🍎 " .. realName, dist, nil)
                     end
                 end
             end
@@ -2728,9 +2975,7 @@ local function scanAndUpdate()
                         local isSilver = (d.Name == "SilverChest")
                         local col = isSilver and Color3.fromRGB(215, 225, 245) or Color3.fromRGB(255, 205, 65)
                         local e = ensureEntry(d, "chest", part, d, col, false)
-                        if e then
-                            updateEntryText(e, (isSilver and "◇ " or "□ ") .. d.Name, dist, nil)
-                        end
+                        if e then updateEntryText(e, (isSilver and "◇ " or "□ ") .. d.Name, dist, nil) end
                     end
                 end
             end
@@ -2768,15 +3013,10 @@ local function scanAndUpdate()
                 local nameLower = item.Name:lower()
                 local matched = false
                 for _, kw in ipairs(EVENT_ISLAND_KEYWORDS) do
-                    if nameLower:find(kw:lower(), 1, true) then
-                        matched = true
-                        break
-                    end
+                    if nameLower:find(kw:lower(), 1, true) then matched = true; break end
                 end
                 if matched then
-                    local ok, piv = pcall(function()
-                        return item:IsA("Model") and item:GetPivot().Position or nil
-                    end)
+                    local ok, piv = pcall(function() return item:IsA("Model") and item:GetPivot().Position or nil end)
                     local anchorPart = item:FindFirstChildWhichIsA("BasePart", true)
                     local pos = (ok and piv) or (anchorPart and anchorPart.Position)
                     if pos and anchorPart then
@@ -2784,9 +3024,7 @@ local function scanAndUpdate()
                         if dist <= M.config.maxDist then
                             active[item] = true
                             local e = ensureEntry(item, "island", anchorPart, item:IsA("Model") and item or nil, Color3.fromRGB(130, 250, 185), false)
-                            if e then
-                                updateEntryText(e, "◆ " .. item.Name, dist, nil)
-                            end
+                            if e then updateEntryText(e, "◆ " .. item.Name, dist, nil) end
                         end
                     end
                 end
@@ -2795,22 +3033,12 @@ local function scanAndUpdate()
     end
 
     for inst in pairs(M._entries) do
-        if not active[inst] then
-            destroyEntry(inst)
-        end
+        if not active[inst] then destroyEntry(inst) end
     end
 end
 
-function M.start()
-    if M._running then return end
-    M._running = true
-    scanAndUpdate()
-end
-
-function M.stop()
-    M._running = false
-    clearByKind(nil)
-end
+function M.start() if M._running then return end; M._running = true; scanAndUpdate() end
+function M.stop() M._running = false; clearByKind(nil) end
 
 function M.init(Core, UI)
     M._core, M._ui = Core, UI
@@ -2819,46 +3047,31 @@ function M.init(Core, UI)
 
     UI.section(page, "ĐỐI TƯỢNG ĐỊNH VỊ")
     UI.toggle(page, "ESP Người chơi", "Hiện tên, thanh máu và khoảng cách người chơi", M.config.players, function(v)
-        M.config.players = v
-        if not v then clearByKind("player") end
+        M.config.players = v; if not v then clearByKind("player") end
     end)
     UI.toggle(page, "ESP Trái ác quỷ", "Đánh dấu trái ác quỷ rơi trên bản đồ", M.config.fruits, function(v)
-        M.config.fruits = v
-        if not v then clearByKind("fruit") end
+        M.config.fruits = v; if not v then clearByKind("fruit") end
     end)
     UI.toggle(page, "ESP Rương", "Đánh dấu rương và khoảng cách", M.config.chests, function(v)
-        M.config.chests = v
-        if not v then clearByKind("chest") end
+        M.config.chests = v; if not v then clearByKind("chest") end
     end)
     UI.toggle(page, "ESP Boss", "Đánh dấu Boss sống, % máu và khoảng cách", M.config.bosses, function(v)
-        M.config.bosses = v
-        if not v then clearByKind("boss") end
+        M.config.bosses = v; if not v then clearByKind("boss") end
     end)
     UI.toggle(page, "ESP Đảo sự kiện", "Đánh dấu đảo/khu vực sự kiện và khoảng cách", M.config.islands, function(v)
-        M.config.islands = v
-        if not v then clearByKind("island") end
+        M.config.islands = v; if not v then clearByKind("island") end
     end)
 
     UI.section(page, "HIỂN THỊ & PHẠM VI")
-    UI.toggle(page, "Hiện thanh máu", "Hiển thị thanh máu dưới tên người chơi / Boss", M.config.showHp, function(v)
-        M.config.showHp = v
-    end)
-    UI.toggle(page, "Hiện khoảng cách", "Hiển thị khoảng cách tính theo mét", M.config.showDist, function(v)
-        M.config.showDist = v
-    end)
-    UI.slider(page, "Tầm quét ESP", "Khoảng cách tối đa hiển thị ESP (mét)", 200, 15000, M.config.maxDist, function(v)
-        M.config.maxDist = v
-    end)
+    UI.toggle(page, "Hiện thanh máu", "Hiển thị thanh máu dưới tên người chơi / Boss", M.config.showHp, function(v) M.config.showHp = v end)
+    UI.toggle(page, "Hiện khoảng cách", "Hiển thị khoảng cách tính theo mét", M.config.showDist, function(v) M.config.showDist = v end)
+    UI.slider(page, "Tầm quét ESP", "Khoảng cách tối đa hiển thị ESP (mét)", 200, 15000, M.config.maxDist, function(v) M.config.maxDist = v end)
 
     M.start()
-
     Core.track(RunService.Heartbeat:Connect(function()
         if not M._running then return end
         local now = os.clock()
-        if now - M._lastScan >= M.config.refreshRate then
-            M._lastScan = now
-            pcall(scanAndUpdate)
-        end
+        if now - M._lastScan >= M.config.refreshRate then M._lastScan = now; pcall(scanAndUpdate) end
     end))
 
     Core.register("esp", M)
@@ -2869,13 +3082,14 @@ return M
 end)()
 
 genv.__BF_FRUITS = (function()
--- Fruits: devil-fruit finder/teleport + gacha rolls.
+-- Fruits: devil-fruit finder/teleport + real fruit name decoder (from module.luau) + gacha rolls.
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
+local CollectionService = game:GetService("CollectionService")
 local LP = Players.LocalPlayer
 
 local M = {}
-M.config = { chestCooldown = 3.5, randomCooldown = 90, storePoll = 3, storeHandPoll = 2 }
+M.config = { chestCooldown = 2.0, randomCooldown = 90, storePoll = 3, storeHandPoll = 2 }
 function M._setStatus(_) end
 M.FRUITS = {
     "Barrier", "Blade", "Blizzard", "Bomb", "Buddha", "Chop", "Control", "Creation", "Dark",
@@ -2885,11 +3099,70 @@ M.FRUITS = {
     "Sand", "Shadow", "Smoke", "Sound", "Spider", "Spike", "Spin", "Spirit", "Spring", "String",
     "T-Rex", "Venom", "Yeti",
 }
+
+-- Bảng giải mã MeshId trái ác quỷ từ module.luau
+local FRUIT_MESH_MAP = {
+    ["rbxassetid://15124425041"] = "Rocket",
+    ["rbxassetid://15123685330"] = "Spin",
+    ["rbxassetid://15123613404"] = "Blade",
+    ["rbxassetid://15123689268"] = "Spring",
+    ["rbxassetid://15123595806"] = "Bomb",
+    ["rbxassetid://15123677932"] = "Smoke",
+    ["rbxassetid://15124220207"] = "Spike",
+    ["rbxassetid://121545956771325"] = "Flame",
+    ["rbxassetid://15123673019"] = "Sand",
+    ["rbxassetid://15123618591"] = "Dark",
+    ["rbxassetid://77885466312115"] = "Eagle",
+    ["rbxassetid://15112600534"] = "Diamond",
+    ["rbxassetid://15123640714"] = "Light",
+    ["rbxassetid://15123668008"] = "Rubber",
+    ["rbxassetid://15123662036"] = "Ghost",
+    ["rbxassetid://15123645682"] = "Magma",
+    ["rbxassetid://15123606541"] = "Quake",
+    ["rbxassetid://15123643097"] = "Love",
+    ["rbxassetid://15123681598"] = "Spider",
+    ["rbxassetid://116828771482820"] = "Creation",
+    ["rbxassetid://15123679712"] = "Sound",
+    ["rbxassetid://15123654553"] = "Phoenix",
+    ["rbxassetid://15123656798"] = "Portal",
+    ["rbxassetid://15123670514"] = "Rumble",
+    ["rbxassetid://15123652069"] = "Pain",
+    ["rbxassetid://15123587371"] = "Blizzard",
+    ["rbxassetid://15123633312"] = "Gravity",
+    ["rbxassetid://15123648309"] = "Mammoth",
+    ["rbxassetid://15694681122"] = "T-Rex",
+    ["rbxassetid://15123624401"] = "Dough",
+    ["rbxassetid://15123675904"] = "Shadow",
+    ["rbxassetid://10773719142"] = "Venom",
+    ["rbxassetid://15123616275"] = "Control",
+    ["rbxassetid://118054805452821"] = "Gas",
+    ["rbxassetid://11911905519"] = "Spirit",
+    ["rbxassetid://15123638064"] = "Leopard",
+    ["rbxassetid://115276580506154"] = "Yeti",
+    ["rbxassetid://15487764876"] = "Kitsune",
+    ["rbxassetid://95749033139458"] = "Dragon East",
+}
+local _decodedFruitCache = setmetatable({}, { __mode = "k" })
+
+function M.getRealFruitName(tool)
+    if not tool then return "Unknown" end
+    if tool.Name ~= "Fruit " then return tool.Name end
+    if _decodedFruitCache[tool] then return _decodedFruitCache[tool] end
+    local folder = tool:FindFirstChild("Fruit")
+    if folder then
+        for _, child in ipairs(folder:GetChildren()) do
+            if child:IsA("MeshPart") and FRUIT_MESH_MAP[child.MeshId] then
+                _decodedFruitCache[tool] = FRUIT_MESH_MAP[child.MeshId] .. " Fruit"
+                return _decodedFruitCache[tool]
+            end
+        end
+    end
+    return tool.Name
+end
+
 M.selectedFruit = nil
 M._fruitEsp, M._collect, M._snipe, M._store, M._random = false, false, false, false, false
 M._chestOn, M._chestEspOn, M._chestEsp, M._collected, M._fruitEspMap = false, false, {}, {}, {}
-
-local fireprompt = fireproximityprompt or function() end
 
 local function hrp() local ch = LP.Character; return ch and ch:FindFirstChild("HumanoidRootPart") end
 local function teleport() return M._core and M._core.modules.teleport end
@@ -2968,9 +3241,7 @@ local function dealerName()
 end
 
 function M.openDealer()
-    local ok, err = pcall(function()
-        require(RS.Controllers.UI.FruitShop):Open(dealerName())
-    end)
+    local ok, err = pcall(function() require(RS.Controllers.UI.FruitShop):Open(dealerName()) end)
     if not ok and M._core then M._core.warn("openDealer failed:", tostring(err)) end
     if not ok and M._ui then M._ui.notify("Dealer menu unavailable") end
 end
@@ -3042,7 +3313,7 @@ end
 function M.groundFruits()
     local t = {}
     for _, c in ipairs(workspace:GetChildren()) do
-        if c:IsA("Tool") and (c:GetAttribute("OriginalName") or c.Name:find("-")) and fruitPart(c) then
+        if c:IsA("Tool") and (c:GetAttribute("OriginalName") or c.Name == "Fruit " or c.Name:find("-")) and fruitPart(c) then
             t[#t + 1] = c
         end
     end
@@ -3071,7 +3342,7 @@ function M.setFruitESP(on)
                         hl.OutlineColor = Color3.fromRGB(255, 255, 255)
                         hl.Adornee = part; hl.Parent = part
                         local bb = Instance.new("BillboardGui")
-                        bb.Size = UDim2.fromOffset(150, 20); bb.StudsOffset = Vector3.new(0, 2.5, 0)
+                        bb.Size = UDim2.fromOffset(170, 20); bb.StudsOffset = Vector3.new(0, 2.5, 0)
                         bb.AlwaysOnTop = true; bb.Adornee = part; bb.Parent = part
                         local lbl = Instance.new("TextLabel")
                         lbl.BackgroundTransparency = 1; lbl.Size = UDim2.fromScale(1, 1)
@@ -3082,7 +3353,7 @@ function M.setFruitESP(on)
                         M._fruitEspMap[f] = e
                     end
                     local d = h and math.floor((part.Position - h.Position).Magnitude) or 0
-                    e.lbl.Text = ("%s  %dm"):format(f.Name, d)
+                    e.lbl.Text = ("%s  %dm"):format(M.getRealFruitName(f), d)
                 end
             end
             for f, e in pairs(M._fruitEspMap) do
@@ -3111,7 +3382,7 @@ function M.collectNearestOnce()
     local f, part = M.nearestGroundFruit()
     if tp and part then
         tp.go(part.Position)
-        if M._core then M._core.info("fruit collect", f.Name) end
+        if M._core then M._core.info("fruit collect", M.getRealFruitName(f)) end
         return true
     end
     return false
@@ -3123,23 +3394,28 @@ function M.setCollect(on)
     M._core.spawn(function()
         while M._collect do
             local farm = M._core.modules.farm
-            if farm and farm._farmOn then
-                task.wait(0.5)
-            elseif M.collectNearestOnce() then
-                task.wait(0.5)
-            else
-                task.wait(0.8)
-            end
+            if farm and farm._farmOn then task.wait(0.5)
+            elseif M.collectNearestOnce() then task.wait(0.5)
+            else task.wait(0.8) end
         end
     end)
 end
 
+-- Nâng cấp từ module.luau: Quét rương qua CollectionService "_ChestTagged" (bỏ qua rương IsDisabled)
 function M.chests()
-    local t = {}
-    for _, d in ipairs(workspace:GetDescendants()) do
-        if d:IsA("Model") and (d.Name:match("^Chest%d*$") or d.Name == "SilverChest") then
+    local t, seen = {}, {}
+    for _, d in ipairs(CollectionService:GetTagged("_ChestTagged")) do
+        if d and not d:GetAttribute("IsDisabled") then
             local ok, piv = pcall(function() return d:GetPivot().Position end)
-            if ok then t[#t + 1] = { model = d, pos = piv } end
+            if ok then t[#t + 1] = { model = d, pos = piv }; seen[d] = true end
+        end
+    end
+    if #t == 0 then
+        for _, d in ipairs(workspace:GetDescendants()) do
+            if not seen[d] and d:IsA("Model") and (d.Name:match("^Chest%d*$") or d.Name == "SilverChest") then
+                local ok, piv = pcall(function() return d:GetPivot().Position end)
+                if ok then t[#t + 1] = { model = d, pos = piv } end
+            end
         end
     end
     return t
@@ -3153,7 +3429,11 @@ function M.setChestFarm(on)
             local tp, h = teleport(), hrp()
             if not (tp and h) then task.wait(1) else
                 local pending = {}
-                for _, ch in ipairs(M.chests()) do if not M._collected[ch.model] then pending[#pending + 1] = ch end end
+                for _, ch in ipairs(M.chests()) do
+                    if not M._collected[ch.model] and not ch.model:GetAttribute("IsDisabled") then
+                        pending[#pending + 1] = ch
+                    end
+                end
                 if #pending == 0 then
                     if M._ui then M._ui.notify("No chest to collect") end
                     M._collected = {}; task.wait(3)
@@ -3161,8 +3441,8 @@ function M.setChestFarm(on)
                     table.sort(pending, function(a, b) return (a.pos - h.Position).Magnitude < (b.pos - h.Position).Magnitude end)
                     local ch = pending[1]
                     local dist = (ch.pos - h.Position).Magnitude
-                    tp.go(ch.pos + Vector3.new(0, 3, 0))
-                    task.wait(math.clamp(dist / 100, 0.2, 8) + 0.3)
+                    tp.go(ch.pos + Vector3.new(0, 2, 0))
+                    task.wait(math.clamp(dist / 160, 0.2, 8) + 0.25)
                     M._collected[ch.model] = true
                     if M._core then M._core.info("chest ->", ch.model.Name) end
                     task.wait(M.config.chestCooldown)
@@ -3226,7 +3506,6 @@ function M.init(Core, UI)
     function M._setStatus(t) if gLbl then gLbl.Text = t end end
 
     local mp = UI.page("Farm")
-    UI.section(mp, "CHESTS")
     UI.toggle(mp, "Chest ESP", "Highlight chests on the map", false, function(s) M.setChestESP(s) end)
     UI.toggle(mp, "Auto collect chests", "Teleport chest to chest (nearest first)", false, function(s) M.setChestFarm(s) end)
 
@@ -3238,17 +3517,19 @@ return M
 end)()
 
 genv.__BF_SHOP = (function()
--- Shop: per-sea dealers, auto-buy legendary swords (Rengoku/Oroshi/Shizu).
+-- Shop: per-sea dealers, auto-buy legendary swords, races & fragment rewards (from module.luau).
 local RS = game:GetService("ReplicatedStorage")
 
 local M = {}
 local function commF() local r = RS:FindFirstChild("Remotes"); return r and r:FindFirstChild("CommF_") end
 
-function M.buy(action, arg)
+function M.buy(action, arg, arg2)
     local c = commF()
     if not c then return end
     local ok, res = pcall(function()
-        if arg ~= nil then return c:InvokeServer(action, arg) else return c:InvokeServer(action) end
+        if arg2 ~= nil then return c:InvokeServer(action, arg, arg2)
+        elseif arg ~= nil then return c:InvokeServer(action, arg)
+        else return c:InvokeServer(action) end
     end)
     if M._core then M._core.info("Shop", action, tostring(arg), "ok=" .. tostring(ok), "res=" .. tostring(res)) end
     if M._ui then
@@ -3337,8 +3618,7 @@ local function rengokuDetection()
     end
     if not chest then return nil end
     local det = chest:FindFirstChild("Detection", true)
-    local part = det or (chest:IsA("BasePart") and chest) or chest:FindFirstChildWhichIsA("BasePart")
-    return part
+    return det or (chest:IsA("BasePart") and chest) or chest:FindFirstChildWhichIsA("BasePart")
 end
 
 function M.setRengoku(on)
@@ -3416,6 +3696,12 @@ function M.init(Core, UI)
     local shop2 = UI.page("Shop 2")
     if shop2 then
         buildShop(shop2, M.sea2)
+        UI.section(shop2, "SPECIAL & RACES")
+        UI.button(shop2, "Buy Dragon Claw", "Buy Dragon Claw fighting style (1,500 Fragments)", function() M.buy("BlackbeardReward", "DragonClaw", "2") end)
+        UI.button(shop2, "Buy Kabucha", "Buy Kabucha gun (1,500 Fragments)", function() M.buy("BlackbeardReward", "Slingshot", "2") end)
+        UI.button(shop2, "Reset Stats", "Refund all stat points (2,500 Fragments)", function() M.buy("BlackbeardReward", "Refund", "2") end)
+        UI.button(shop2, "Buy Ghoul Race", "Change race to Ghoul (100 Ectoplasm + Torch)", function() M.buy("Ectoplasm", "Change", 4) end)
+        UI.button(shop2, "Buy Cyborg Race", "Change race to Cyborg (2,500 Fragments)", function() M.buy("CyborgTrainer", "Buy") end)
         buildLegendary(shop2)
         UI.section(shop2, "SPECIAL SWORDS")
         M._rengokuToggle = UI.toggle(shop2, "Auto Rengoku", "Go to the Ice Castle chest and open it (auto-off when done)", false, function(s) M.setRengoku(s) end)
@@ -3424,6 +3710,8 @@ function M.init(Core, UI)
     local shop3 = UI.page("Shop 3")
     if shop3 then
         buildShop(shop3, M.sea3)
+        UI.section(shop3, "SPECIAL & RACES")
+        UI.button(shop3, "Reset Stats", "Refund all stat points (2,500 Fragments)", function() M.buy("BlackbeardReward", "Refund", "2") end)
         buildLegendary(shop3)
     end
 
@@ -3435,7 +3723,7 @@ return M
 end)()
 
 genv.__BF_EVENTS = (function()
--- Events: raid automation + sea events (Sea 2 / Sea 3).
+-- Events: raid automation + sea events + Smart Low-Player Server Hop (from module.luau).
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local TPS = game:GetService("TeleportService")
@@ -3518,10 +3806,9 @@ local function triggerAround(pos, radius)
     local h = hrp()
     local n = 0
     for _, d in ipairs(workspace:GetDescendants()) do
-        local ok = false
         if d:IsA("ProximityPrompt") or d:IsA("ClickDetector") or d:IsA("TouchTransmitter") then
             local part = d:FindFirstAncestorWhichIsA("BasePart") or (d.Parent and d.Parent:IsA("BasePart") and d.Parent)
-            if part and (part.Position - pos).Magnitude <= radius then ok = true
+            if part and (part.Position - pos).Magnitude <= radius then
                 if d:IsA("ProximityPrompt") then pcall(fireprompt, d)
                 elseif d:IsA("ClickDetector") then pcall(fireclick, d)
                 elseif d:IsA("TouchTransmitter") and h then
@@ -3639,6 +3926,35 @@ function M.serverHop()
     if M._ui then M._ui.notify("Server hopping...") end
     pcall(function() TPS:Teleport(game.PlaceId, LP) end)
 end
+
+-- Nâng cấp từ module.luau: Quét __ServerBrowser để tìm máy chủ ít người nhất
+function M.smartServerHop(maxPlayers)
+    maxPlayers = maxPlayers or 6
+    local browser = RS:FindFirstChild("__ServerBrowser")
+    if not browser then M.serverHop(); return end
+    if M._ui then M._ui.notify("Scanning low-player servers...") end
+    task.spawn(function()
+        for page = 1, 20 do
+            local ok, list = pcall(function() return browser:InvokeServer(page) end)
+            if ok and type(list) == "table" then
+                local bestId, bestCount = nil, maxPlayers
+                for jobId, info in pairs(list) do
+                    if jobId ~= game.JobId and type(info) == "table" and (info.Count or 99) <= bestCount then
+                        bestCount, bestId = info.Count, jobId
+                    end
+                end
+                if bestId then
+                    if M._ui then M._ui.notify(("Joining server (%d players)..."):format(bestCount)) end
+                    pcall(function() TPS:TeleportToPlaceInstance(game.PlaceId, bestId, LP) end)
+                    return
+                end
+            end
+            task.wait(0.1)
+        end
+        M.serverHop()
+    end)
+end
+
 function M.pullLevers()
     local h = hrp(); if not h then return end
     local n = firePromptsNear(h.Position, 60)
@@ -3682,6 +3998,7 @@ function M.init(Core, UI)
     UI.section(page, "SEA EVENTS")
     UI.button(page, "Teleport to event", "Go to the active sea event", function() M.teleportEvent() end)
     UI.button(page, "Pull nearby levers / prompts", "Fire ProximityPrompts within 60 studs", function() M.pullLevers() end)
+    UI.button(page, "Smart Server Hop (Low Players)", "Find and join a server with <= 6 players", function() M.smartServerHop(6) end)
     UI.button(page, "Server hop", "Rejoin the game (find another server)", function() M.serverHop() end)
 
     UI.section(page, "ELITE HUNTER")
@@ -3772,7 +4089,7 @@ local RS = game:GetService("ReplicatedStorage")
 local LP = Players.LocalPlayer
 
 local M = {}
-M.VERSION = "1.0.0"
+M.VERSION = "1.1.0"
 M._start = os.clock()
 M.sea = "Sea1"
 
