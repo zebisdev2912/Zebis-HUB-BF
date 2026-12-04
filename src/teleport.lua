@@ -5,8 +5,9 @@ local RunService = game:GetService("RunService")
 local LP = Players.LocalPlayer
 
 local M = {}
-M.config = { speed = 200 }   -- studs/s; 200 suits the huge Sea 3 map. Drop to ~100 if anti-cheat kicks/loopbacks.
+M.config = { speed = 250 }   -- studs/s; 250 suits the huge Sea 3 map. Drop to ~150 if anti-cheat kicks/loopbacks.
 M._tween = nil
+M._targetPos = nil
 M.waypoints = {}
 
 M.islands = {
@@ -88,17 +89,36 @@ M.bosses = {
 }
 
 function M.hrp() local ch = LP and LP.Character; return ch and ch:FindFirstChild("HumanoidRootPart") end
-function M.cancel() if M._tween then pcall(function() M._tween:Cancel() end); M._tween = nil end end
+
+function M.cancel()
+    if M._tween then pcall(function() M._tween:Cancel() end); M._tween = nil end
+    M._targetPos = nil
+end
 
 function M.go(pos)
     local hrp = M.hrp()
     if not hrp then return end
+    if M._tween and M._targetPos and (M._targetPos - pos).Magnitude < 12 then
+        return M._tween
+    end
     local dist = (hrp.Position - pos).Magnitude
+    if dist < 8 then
+        M.cancel()
+        hrp.CFrame = CFrame.new(pos)
+        return
+    end
     local t = math.clamp(dist / math.max(M.config.speed, 1), 0.05, 90)
     M.cancel()
+    M._targetPos = pos
+    -- Nâng cao độ ngay lập tức nếu nhân vật đang chìm dưới nước (Y < 8)
+    if hrp.Position.Y < 8 and pos.Y > 8 then
+        hrp.CFrame = CFrame.new(hrp.Position.X, math.max(pos.Y, 25), hrp.Position.Z)
+    end
     local tw = TweenService:Create(hrp, TweenInfo.new(t, Enum.EasingStyle.Linear), { CFrame = CFrame.new(pos) })
     M._tween = tw
-    tw.Completed:Connect(function() if M._tween == tw then M._tween = nil end end)
+    tw.Completed:Connect(function()
+        if M._tween == tw then M._tween = nil; M._targetPos = nil end
+    end)
     tw:Play()
     if M._core then M._core.info("fly ->", pos) end
     return tw
@@ -220,7 +240,7 @@ function M.init(Core, UI)
         local dd = UI.dropdown(page, label, hint, names, function(_) end)
         g[#g + 1] = dd.frame
         local btn = UI.button(page, "Go to " .. label:lower(), "Fly there", function()
-            for _, e in ipairs(list) do if e.name == dd.Get() then M.go(e.pos + Vector3.new(0, 5, 0)); break end end
+            for _, e in ipairs(list) do if e.name == dd.Get() then M.go(e.pos + Vector3.new(0, 8, 0)); break end end
         end)
         g[#g + 1] = btn.Parent
     end

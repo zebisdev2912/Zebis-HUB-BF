@@ -7,8 +7,8 @@ local LP = Players.LocalPlayer
 
 local M = {}
 M.config = {
-    questInterval = 5, attackInterval = 0.2, heightOffset = 12,
-    hoverRange = 250,
+    questInterval = 5, attackInterval = 0.2, heightOffset = 14,
+    hoverRange = 55,
     bring = false,
     equip = false, equipType = "Melee",
     stat = "Melee", statAmount = 1,
@@ -18,6 +18,7 @@ M._anchor, M._collecting = nil, false
 M._fruitSkip = setmetatable({}, { __mode = "k" })
 M._fruitTries = setmetatable({}, { __mode = "k" })
 M._decollided = setmetatable({}, { __mode = "k" })
+M._bv = nil
 M.stats = { "Melee", "Defense", "Sword", "Gun", "Blox Fruit" }
 
 M.sea1 = {
@@ -272,6 +273,21 @@ M._killCount, M._killReq, M._prevAlive = 0, 8, nil
 local function commF() local r = RS:FindFirstChild("Remotes"); return r and r:FindFirstChild("CommF_") end
 local function hrp() local ch = LP.Character; return ch and ch:FindFirstChild("HumanoidRootPart") end
 
+-- Lấy tọa độ Spawn động từ _WorldOrigin.EnemySpawns (chuẩn theo map hiện tại), fallback về M.spawns
+function M.getDynamicSpawn(mobName)
+    local wo = workspace:FindFirstChild("_WorldOrigin")
+    local spawns = wo and wo:FindFirstChild("EnemySpawns")
+    if spawns then
+        for _, sp in ipairs(spawns:GetChildren()) do
+            local clean = sp.Name:gsub(" %[Lv%. %d+%]", ""):gsub(" %[Boss%]", "")
+            if clean:lower() == mobName:lower() then
+                return sp.Position + Vector3.new(0, 15, 0)
+            end
+        end
+    end
+    return M.spawns[mobName]
+end
+
 function M.playerLevel()
     local ok, lv = pcall(function() return LP.Data.Level.Value end)
     return (ok and lv) or 1
@@ -313,7 +329,7 @@ function M.nearestMob(name)
         if e.Name:lower() == name:lower() then
             local hum = e:FindFirstChildOfClass("Humanoid")
             local part = e:FindFirstChild("HumanoidRootPart") or e.PrimaryPart
-            if hum and hum.Health > 0 and part then
+            if hum and hum.Health > 0 and part and part.Position.Y > -5 then
                 local d = (part.Position - h.Position).Magnitude
                 if not bestD or d < bestD then best, bestD = e, d end
             end
@@ -414,17 +430,16 @@ function M._farmStep(combat, teleport)
         if target ~= M._target then M._target = target end
         local part = target:FindFirstChild("HumanoidRootPart") or target.PrimaryPart
         local h = hrp()
-        if M.config.bring then
-            if not M._anchor and part and h then
-                if (part.Position - h.Position).Magnitude > M.config.hoverRange then
-                    teleport.go(part.Position + Vector3.new(0, M.config.heightOffset, 0))
-                else
+        if part and h then
+            local dist = (part.Position - h.Position).Magnitude
+            if dist > M.config.hoverRange then
+                teleport.go(part.Position + Vector3.new(0, M.config.heightOffset, 0))
+            else
+                teleport.cancel()
+                if M.config.bring and not M._anchor then
                     M._anchor = part.Position
-                    if teleport then teleport.cancel() end
                 end
             end
-        elseif part and h and (part.Position - h.Position).Magnitude > M.config.hoverRange then
-            teleport.go(part.Position + Vector3.new(0, M.config.heightOffset, 0))
         end
         if M.config.equip then M.equipWeapon(M.config.equipType) end
         if M.config.bring then
@@ -435,17 +450,19 @@ function M._farmStep(combat, teleport)
         if combat.config.targetPlayers then combat.attackPlayersInRange(combat.config.playerRange) end
         task.wait(M.config.attackInterval)
     elseif M.config.bring and M._anchor then
-        task.wait(1)
+        M._anchor = nil
+        task.wait(0.2)
     else
-        local sp, h = M.spawns[q.mob], hrp()
+        M._target = nil
+        local sp, h = M.getDynamicSpawn(q.mob), hrp()
         if sp and teleport and h then
             local dist = (h.Position - sp).Magnitude
-            if dist > 150 then
+            if dist > 60 then
                 teleport.go(sp + Vector3.new(0, M.config.heightOffset, 0))
-                -- wait the actual fly time (distance / speed) + buffer, so we attack only once arrived
-                task.wait(math.clamp(dist / ((teleport.config and teleport.config.speed) or 100), 0.3, 90) + 0.4)
+                task.wait(0.35)
             else
-                task.wait(1.2)
+                teleport.cancel()
+                task.wait(0.6)
             end
         else
             M.warnEnemies(q.mob)
@@ -459,7 +476,7 @@ function M._runFarmLoop()
     local gen = M._farmGen
     M._core.spawn(function()
         local combat, teleport = M._core.modules.combat, M._core.modules.teleport
-        if combat and combat.setupHitId then combat.setupHitId() end   -- re-equip weapon -> register a valid hitId
+        if combat and combat.setupHitId then combat.setupHitId() end
         while M._farmOn and M._farmGen == gen do
             M._lastTick = os.clock()
             local ok, err = pcall(M._farmStep, combat, teleport)
@@ -489,6 +506,7 @@ function M.setFarm(on)
     M._farmOn = on
     if on then M._bossOn, M._nearestOn = false, false end
     if not M._core then return end
+    if not on and M._core.modules.teleport then M._core.modules.teleport.cancel() end
     M._curKey, M._target, M._collecting, M._anchor = nil, nil, false, nil
     M._killCount, M._killReq, M._prevAlive = 0, 8, nil
     M._fruitSkip = setmetatable({}, { __mode = "k" })
@@ -507,7 +525,9 @@ end
 function M.setNearestFarm(on)
     M._nearestOn = on
     if on then M._farmOn, M._bossOn = false, false end
-    if not (on and M._core) then return end
+    if not M._core then return end
+    if not on and M._core.modules.teleport then M._core.modules.teleport.cancel() end
+    if not on then return end
     M._mobName, M._anchor, M._target = nil, nil, nil
     M._core.spawn(function()
         local combat, teleport = M._core.modules.combat, M._core.modules.teleport
@@ -518,8 +538,12 @@ function M.setNearestFarm(on)
                 M._target = target
                 local part = target:FindFirstChild("HumanoidRootPart") or target.PrimaryPart
                 local h = hrp()
-                if part and h and (part.Position - h.Position).Magnitude > M.config.hoverRange then
-                    teleport.go(part.Position + Vector3.new(0, M.config.heightOffset, 0))
+                if part and h then
+                    if (part.Position - h.Position).Magnitude > M.config.hoverRange then
+                        teleport.go(part.Position + Vector3.new(0, M.config.heightOffset, 0))
+                    else
+                        teleport.cancel()
+                    end
                 end
                 if M.config.equip then M.equipWeapon(M.config.equipType) end
                 combat.attackOnce(target)
@@ -536,7 +560,9 @@ end
 function M.setBossFarm(on)
     M._bossOn = on
     if on then M._farmOn, M._nearestOn = false, false end
-    if not (on and M._core) then return end
+    if not M._core then return end
+    if not on and M._core.modules.teleport then M._core.modules.teleport.cancel() end
+    if not on then return end
     M._target = nil
     M._core.spawn(function()
         local combat, teleport = M._core.modules.combat, M._core.modules.teleport
@@ -549,8 +575,12 @@ function M.setBossFarm(on)
                     M._target = target
                     local part = target:FindFirstChild("HumanoidRootPart") or target.PrimaryPart
                     local h = hrp()
-                    if part and h and teleport and (part.Position - h.Position).Magnitude > M.config.hoverRange then
-                        teleport.go(part.Position + Vector3.new(0, M.config.heightOffset, 0))
+                    if part and h and teleport then
+                        if (part.Position - h.Position).Magnitude > M.config.hoverRange then
+                            teleport.go(part.Position + Vector3.new(0, M.config.heightOffset, 0))
+                        else
+                            teleport.cancel()
+                        end
                     end
                     if M.config.equip then M.equipWeapon(M.config.equipType) end
                     if combat then
@@ -561,7 +591,7 @@ function M.setBossFarm(on)
                 else
                     M._target = nil
                     if teleport and b.pos then teleport.go(b.pos + Vector3.new(0, M.config.heightOffset, 0)) end
-                    task.wait(2)
+                    task.wait(1.2)
                 end
             end
         end
@@ -592,12 +622,40 @@ end
 
 function M.stop()
     M._statAuto, M._farmOn, M._bossOn, M._nearestOn = false, false, false, false
+    if M._bv then pcall(function() M._bv:Destroy() end); M._bv = nil end
     local h = hrp()
     if h and h.Anchored then h.Anchored = false end
 end
 
 function M.init(Core, UI)
     M._core, M._ui = Core, UI
+
+    -- BodyVelocity chống trọng lực kéo nhân vật rớt xuống biển khi đang farm
+    Core.track(RunService.Stepped:Connect(function()
+        local farming = M._farmOn or M._bossOn or M._nearestOn
+        local ch = LP.Character
+        if not ch then return end
+
+        if farming then
+            for _, part in ipairs(ch:GetDescendants()) do
+                if part:IsA("BasePart") and part.CanCollide then part.CanCollide = false end
+            end
+            local torso = ch:FindFirstChild("UpperTorso") or ch:FindFirstChild("HumanoidRootPart")
+            if torso then
+                if not M._bv or not M._bv.Parent then
+                    M._bv = Instance.new("BodyVelocity")
+                    M._bv.Name = "ZebisFarmBV"
+                    M._bv.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
+                    M._bv.Velocity = Vector3.zero
+                    M._bv.Parent = torso
+                end
+                M._bv.Velocity = Vector3.zero
+            end
+        elseif M._bv then
+            pcall(function() M._bv:Destroy() end)
+            M._bv = nil
+        end
+    end))
 
     Core.track(RunService.RenderStepped:Connect(function()
         if not (M._farmOn or M._bossOn or M._nearestOn) then return end
@@ -607,7 +665,10 @@ function M.init(Core, UI)
         h.AssemblyLinearVelocity = Vector3.zero
         if M._collecting then return end
 
+        local teleport = M._core and M._core.modules.teleport
+
         if M.config.bring and M._anchor then
+            if teleport then teleport.cancel() end
             h.CFrame = CFrame.new(M._anchor + Vector3.new(0, M.config.heightOffset, 0))
             h.AssemblyLinearVelocity = Vector3.zero
             if M._mobName then
@@ -634,9 +695,15 @@ function M.init(Core, UI)
         else
             local t = M._target
             local part = t and (t:FindFirstChild("HumanoidRootPart") or t.PrimaryPart)
-            if part and (part.Position - h.Position).Magnitude < M.config.hoverRange then
-                h.CFrame = CFrame.new(part.Position + Vector3.new(0, M.config.heightOffset, 0))
-                h.AssemblyLinearVelocity = Vector3.zero
+            local hum = t and t:FindFirstChildOfClass("Humanoid")
+            if part and hum and hum.Health > 0 and part.Position.Y > -5 then
+                if (part.Position - h.Position).Magnitude <= M.config.hoverRange then
+                    if teleport then teleport.cancel() end
+                    h.CFrame = CFrame.new(part.Position + Vector3.new(0, M.config.heightOffset, 0))
+                    h.AssemblyLinearVelocity = Vector3.zero
+                end
+            else
+                M._target = nil
             end
         end
     end))
