@@ -8,7 +8,9 @@ local LP = Players.LocalPlayer
 
 local M = {}
 M.config = {
-    questInterval = 5, attackInterval = 0.16, heightOffset = 14,
+    questInterval = 5,
+    attackInterval = 0.16,
+    heightOffset = 14,
     hoverRange = 250,
     bring = true,
     bringDistance = 300,
@@ -16,7 +18,8 @@ M.config = {
     equip = true,
     equipType = "Melee",
     equipExactName = "Auto (Theo loại)",
-    stat = "Melee", statAmount = 1,
+    stat = "Melee",
+    statAmount = 1,
 }
 M._mobName = nil
 M._anchor, M._collecting = nil, false
@@ -57,81 +60,84 @@ M.sea1 = {
     { id = "FishmanQuest",  tier = 1, level = 375, mob = "Fishman Warrior",     label = "Fishman Warrior (Lv 375)" },
     { id = "FishmanQuest",  tier = 2, level = 400, mob = "Fishman Commando",    label = "Fishman Commando (Lv 400)" },
     { id = "SkyExp1Quest",  tier = 1, level = 450, mob = "God's Guard",         label = "God's Guard (Lv 450)" },
-    { id = "SkyExp1Quest",  tier = 2, level = 475, mob = "Shanda",             label = "Shanda (Lv 475)" },
-    { id = "SkyExp2Quest",  tier = 1, level = 525, mob = "Royal Squad",        label = "Royal Squad (Lv 525)" },
-    { id = "SkyExp2Quest",  tier = 2, level = 550, mob = "Royal Soldier",      label = "Royal Soldier (Lv 550)" },
-    { id = "FountainQuest", tier = 1, level = 625, mob = "Galley Pirate",      label = "Galley Pirate (Lv 625)" },
-    { id = "FountainQuest", tier = 2, level = 650, mob = "Galley Captain",     label = "Galley Captain (Lv 650)" },
+    { id = "SkyExp1Quest",  tier = 2, level = 475, mob = "Shanda",              label = "Shanda (Lv 475)" },
+    { id = "SkyExp2Quest",  tier = 1, level = 525, mob = "Royal Squad",         label = "Royal Squad (Lv 525)" },
+    { id = "SkyExp2Quest",  tier = 2, level = 550, mob = "Royal Soldier",       label = "Royal Soldier (Lv 550)" },
+    { id = "FountainQuest", tier = 1, level = 625, mob = "Galley Pirate",       label = "Galley Pirate (Lv 625)" },
+    { id = "FountainQuest", tier = 2, level = 650, mob = "Galley Captain",      label = "Galley Captain (Lv 650)" },
 }
+
 M.sea2 = {
-    { id = "Area1Quest",       tier = 1, level = 700,  mob = "Raider",             label = "Raider (Lv 700)" },
-    { id = "Area1Quest",       tier = 2, level = 725,  mob = "Mercenary",          label = "Mercenary (Lv 725)" },
-    { id = "Area2Quest",       tier = 1, level = 775,  mob = "Swan Pirate",        label = "Swan Pirate (Lv 775)" },
-    { id = "Area2Quest",       tier = 2, level = 800,  mob = "Factory Staff",      label = "Factory Staff (Lv 800)" },
-    { id = "MarineQuest3",     tier = 1, level = 875,  mob = "Marine Lieutenant",  label = "Marine Lieutenant (Lv 875)" },
-    { id = "MarineQuest3",     tier = 2, level = 900,  mob = "Marine Captain",     label = "Marine Captain (Lv 900)" },
-    { id = "ZombieQuest",      tier = 1, level = 950,  mob = "Zombie",             label = "Zombie (Lv 950)" },
-    { id = "ZombieQuest",      tier = 2, level = 975,  mob = "Vampire",            label = "Vampire (Lv 975)" },
-    { id = "SnowMountainQuest",tier = 1, level = 1000, mob = "Snow Trooper",       label = "Snow Trooper (Lv 1000)" },
-    { id = "SnowMountainQuest",tier = 2, level = 1050, mob = "Winter Warrior",     label = "Winter Warrior (Lv 1050)" },
-    { id = "IceSideQuest",     tier = 1, level = 1100, mob = "Lab Subordinate",    label = "Lab Subordinate (Lv 1100)" },
-    { id = "IceSideQuest",     tier = 2, level = 1125, mob = "Horned Warrior",     label = "Horned Warrior (Lv 1125)" },
-    { id = "FireSideQuest",    tier = 1, level = 1175, mob = "Magma Ninja",        label = "Magma Ninja (Lv 1175)" },
-    { id = "FireSideQuest",    tier = 2, level = 1200, mob = "Lava Pirate",        label = "Lava Pirate (Lv 1200)" },
-    { id = "ShipQuest1",       tier = 1, level = 1250, mob = "Ship Deckhand",      label = "Ship Deckhand (Lv 1250)" },
-    { id = "ShipQuest1",       tier = 2, level = 1275, mob = "Ship Engineer",      label = "Ship Engineer (Lv 1275)" },
-    { id = "ShipQuest2",       tier = 1, level = 1300, mob = "Ship Steward",       label = "Ship Steward (Lv 1300)" },
-    { id = "ShipQuest2",       tier = 2, level = 1325, mob = "Ship Officer",       label = "Ship Officer (Lv 1325)" },
-    { id = "FrostQuest",       tier = 1, level = 1350, mob = "Arctic Warrior",     label = "Arctic Warrior (Lv 1350)" },
-    { id = "FrostQuest",       tier = 2, level = 1375, mob = "Snow Lurker",        label = "Snow Lurker (Lv 1375)" },
-    { id = "ForgottenQuest",   tier = 1, level = 1425, mob = "Sea Soldier",        label = "Sea Soldier (Lv 1425)" },
-    { id = "ForgottenQuest",   tier = 2, level = 1450, mob = "Water Fighter",      label = "Water Fighter (Lv 1450)" },
-    { id = "BartiloQuest",     tier = 1, level = 775,  mob = "Swan Pirate",        kills = 50, label = "Bartilo Quest (50 Swan Pirates)" },
+    { id = "Area1Quest",        tier = 1, level = 700,  mob = "Raider",            label = "Raider (Lv 700)" },
+    { id = "Area1Quest",        tier = 2, level = 725,  mob = "Mercenary",         label = "Mercenary (Lv 725)" },
+    { id = "Area2Quest",        tier = 1, level = 775,  mob = "Swan Pirate",       label = "Swan Pirate (Lv 775)" },
+    { id = "Area2Quest",        tier = 2, level = 800,  mob = "Factory Staff",     label = "Factory Staff (Lv 800)" },
+    { id = "MarineQuest3",      tier = 1, level = 875,  mob = "Marine Lieutenant", label = "Marine Lieutenant (Lv 875)" },
+    { id = "MarineQuest3",      tier = 2, level = 900,  mob = "Marine Captain",    label = "Marine Captain (Lv 900)" },
+    { id = "ZombieQuest",       tier = 1, level = 950,  mob = "Zombie",            label = "Zombie (Lv 950)" },
+    { id = "ZombieQuest",       tier = 2, level = 975,  mob = "Vampire",           label = "Vampire (Lv 975)" },
+    { id = "SnowMountainQuest", tier = 1, level = 1000, mob = "Snow Trooper",      label = "Snow Trooper (Lv 1000)" },
+    { id = "SnowMountainQuest", tier = 2, level = 1050, mob = "Winter Warrior",    label = "Winter Warrior (Lv 1050)" },
+    { id = "IceSideQuest",      tier = 1, level = 1100, mob = "Lab Subordinate",   label = "Lab Subordinate (Lv 1100)" },
+    { id = "IceSideQuest",      tier = 2, level = 1125, mob = "Horned Warrior",    label = "Horned Warrior (Lv 1125)" },
+    { id = "FireSideQuest",     tier = 1, level = 1175, mob = "Magma Ninja",       label = "Magma Ninja (Lv 1175)" },
+    { id = "FireSideQuest",     tier = 2, level = 1200, mob = "Lava Pirate",       label = "Lava Pirate (Lv 1200)" },
+    { id = "ShipQuest1",        tier = 1, level = 1250, mob = "Ship Deckhand",     label = "Ship Deckhand (Lv 1250)" },
+    { id = "ShipQuest1",        tier = 2, level = 1275, mob = "Ship Engineer",     label = "Ship Engineer (Lv 1275)" },
+    { id = "ShipQuest2",        tier = 1, level = 1300, mob = "Ship Steward",      label = "Ship Steward (Lv 1300)" },
+    { id = "ShipQuest2",        tier = 2, level = 1325, mob = "Ship Officer",      label = "Ship Officer (Lv 1325)" },
+    { id = "FrostQuest",        tier = 1, level = 1350, mob = "Arctic Warrior",    label = "Arctic Warrior (Lv 1350)" },
+    { id = "FrostQuest",        tier = 2, level = 1375, mob = "Snow Lurker",       label = "Snow Lurker (Lv 1375)" },
+    { id = "ForgottenQuest",    tier = 1, level = 1425, mob = "Sea Soldier",       label = "Sea Soldier (Lv 1425)" },
+    { id = "ForgottenQuest",    tier = 2, level = 1450, mob = "Water Fighter",     label = "Water Fighter (Lv 1450)" },
+    { id = "BartiloQuest",      tier = 1, level = 775,  mob = "Swan Pirate",       kills = 50, label = "Bartilo Quest (50 Swan Pirates)" },
 }
+
 M.sea3 = {
-    { id = "PiratePortQuest",    tier = 1, level = 1500, mob = "Pirate Millionaire",    label = "Pirate Millionaire (Lv 1500)" },
-    { id = "PiratePortQuest",    tier = 2, level = 1525, mob = "Pistol Billionaire",    label = "Pistol Billionaire (Lv 1525)" },
-    { id = "DragonCrewQuest",    tier = 1, level = 1575, mob = "Dragon Crew Warrior",   label = "Dragon Crew Warrior (Lv 1575)" },
-    { id = "VenomCrewQuest",     tier = 4, level = 1700, mob = "Marine Commodore",      label = "Marine Commodore (Lv 1700)" },
-    { id = "VenomCrewQuest",     tier = 5, level = 1725, mob = "Marine Rear Admiral",   label = "Marine Rear Admiral (Lv 1725)" },
-    { id = "VenomCrewQuest",     tier = 7, level = 1775, mob = "Fishman Raider",        label = "Fishman Raider (Lv 1775)" },
-    { id = "VenomCrewQuest",     tier = 8, level = 1800, mob = "Fishman Captain",       label = "Fishman Captain (Lv 1800)" },
-    { id = "VenomCrewQuest",     tier = 9, level = 1825, mob = "Forest Pirate",         label = "Forest Pirate (Lv 1825)" },
-    { id = "VenomCrewQuest",     tier = 10, level = 1850, mob = "Mythological Pirate",  label = "Mythological Pirate (Lv 1850)" },
-    { id = "VenomCrewQuest",     tier = 12, level = 1900, mob = "Jungle Pirate",        label = "Jungle Pirate (Lv 1900)" },
-    { id = "VenomCrewQuest",     tier = 13, level = 1925, mob = "Musketeer Pirate",     label = "Musketeer Pirate (Lv 1925)" },
-    { id = "HauntedQuest1",      tier = 1, level = 1975, mob = "Reborn Skeleton",       label = "Reborn Skeleton (Lv 1975)" },
-    { id = "HauntedQuest1",      tier = 2, level = 2000, mob = "Living Zombie",         label = "Living Zombie (Lv 2000)" },
-    { id = "HauntedQuest2",      tier = 2, level = 2050, mob = "Posessed Mummy",        label = "Posessed Mummy (Lv 2050)" },
-    { id = "NutsIslandQuest",    tier = 1, level = 2075, mob = "Peanut Scout",          label = "Peanut Scout (Lv 2075)" },
-    { id = "NutsIslandQuest",    tier = 2, level = 2100, mob = "Peanut President",      label = "Peanut President (Lv 2100)" },
-    { id = "IceCreamIslandQuest",tier = 1, level = 2125, mob = "Ice Cream Chef",        label = "Ice Cream Chef (Lv 2125)" },
-    { id = "IceCreamIslandQuest",tier = 2, level = 2150, mob = "Ice Cream Commander",   label = "Ice Cream Commander (Lv 2150)" },
-    { id = "CakeQuest2",         tier = 1, level = 2250, mob = "Baking Staff",          label = "Baking Staff (Lv 2250)" },
-    { id = "CakeQuest2",         tier = 2, level = 2275, mob = "Head Baker",            label = "Head Baker (Lv 2275)" },
-    { id = "ChocQuest1",         tier = 1, level = 2300, mob = "Cocoa Warrior",         label = "Cocoa Warrior (Lv 2300)" },
-    { id = "ChocQuest1",         tier = 2, level = 2325, mob = "Chocolate Bar Battler", label = "Chocolate Bar Battler (Lv 2325)" },
-    { id = "ChocQuest2",         tier = 1, level = 2350, mob = "Sweet Thief",           label = "Sweet Thief (Lv 2350)" },
-    { id = "ChocQuest2",         tier = 2, level = 2375, mob = "Candy Rebel",           label = "Candy Rebel (Lv 2375)" },
-    { id = "CandyQuest1",        tier = 1, level = 2400, mob = "Candy Pirate",          label = "Candy Pirate (Lv 2400)" },
-    { id = "CandyQuest1",        tier = 2, level = 2425, mob = "Snow Demon",            label = "Snow Demon (Lv 2425)" },
-    { id = "TikiQuest1",         tier = 1, level = 2450, mob = "Isle Outlaw",           label = "Isle Outlaw (Lv 2450)" },
-    { id = "TikiQuest1",         tier = 2, level = 2475, mob = "Island Boy",            label = "Island Boy (Lv 2475)" },
-    { id = "TikiQuest2",         tier = 1, level = 2500, mob = "Sun-kissed Warrior",    label = "Sun-kissed Warrior (Lv 2500)" },
-    { id = "TikiQuest2",         tier = 2, level = 2525, mob = "Isle Champion",         label = "Isle Champion (Lv 2525)" },
-    { id = "TikiQuest3",         tier = 1, level = 2550, mob = "Serpent Hunter",        label = "Serpent Hunter (Lv 2550)" },
-    { id = "TikiQuest3",         tier = 2, level = 2575, mob = "Skull Slayer",          label = "Skull Slayer (Lv 2575)" },
-    { id = "SubmergedQuest1",    tier = 1, level = 2600, mob = "Reef Bandit",           label = "Reef Bandit (Lv 2600)" },
-    { id = "SubmergedQuest1",    tier = 2, level = 2625, mob = "Coral Pirate",          label = "Coral Pirate (Lv 2625)" },
-    { id = "SubmergedQuest2",    tier = 1, level = 2650, mob = "Sea Chanter",           label = "Sea Chanter (Lv 2650)" },
-    { id = "SubmergedQuest2",    tier = 2, level = 2675, mob = "Ocean Prophet",         label = "Ocean Prophet (Lv 2675)" },
-    { id = "SubmergedQuest3",    tier = 1, level = 2700, mob = "High Disciple",         label = "High Disciple (Lv 2700)" },
-    { id = "SubmergedQuest3",    tier = 2, level = 2725, mob = "Grand Devotee",         label = "Grand Devotee (Lv 2725)" },
-    { id = "SubmergedQuest4",    tier = 1, level = 2750, mob = "Abyssal Guard",         label = "Abyssal Guard (Lv 2750)" },
-    { id = "SubmergedQuest4",    tier = 2, level = 2800, mob = "Tidal Warden",          label = "Tidal Warden (Lv 2800)" },
-    { id = "SubmergedQuest5",    tier = 1, level = 2875, mob = "Deep Sea Zealot",       label = "Deep Sea Zealot (Lv 2875)" },
-    { id = "SubmergedQuest5",    tier = 2, level = 2950, mob = "Sunken Sovereign",      label = "Sunken Sovereign (Lv 2950)" },
+    { id = "PiratePortQuest",     tier = 1,  level = 1500, mob = "Pirate Millionaire",    label = "Pirate Millionaire (Lv 1500)" },
+    { id = "PiratePortQuest",     tier = 2,  level = 1525, mob = "Pistol Billionaire",    label = "Pistol Billionaire (Lv 1525)" },
+    { id = "DragonCrewQuest",     tier = 1,  level = 1575, mob = "Dragon Crew Warrior",   label = "Dragon Crew Warrior (Lv 1575)" },
+    { id = "VenomCrewQuest",      tier = 4,  level = 1700, mob = "Marine Commodore",      label = "Marine Commodore (Lv 1700)" },
+    { id = "VenomCrewQuest",      tier = 5,  level = 1725, mob = "Marine Rear Admiral",   label = "Marine Rear Admiral (Lv 1725)" },
+    { id = "VenomCrewQuest",      tier = 7,  level = 1775, mob = "Fishman Raider",        label = "Fishman Raider (Lv 1775)" },
+    { id = "VenomCrewQuest",      tier = 8,  level = 1800, mob = "Fishman Captain",       label = "Fishman Captain (Lv 1800)" },
+    { id = "VenomCrewQuest",      tier = 9,  level = 1825, mob = "Forest Pirate",         label = "Forest Pirate (Lv 1825)" },
+    { id = "VenomCrewQuest",      tier = 10, level = 1850, mob = "Mythological Pirate",   label = "Mythological Pirate (Lv 1850)" },
+    { id = "VenomCrewQuest",      tier = 12, level = 1900, mob = "Jungle Pirate",         label = "Jungle Pirate (Lv 1900)" },
+    { id = "VenomCrewQuest",      tier = 13, level = 1925, mob = "Musketeer Pirate",      label = "Musketeer Pirate (Lv 1925)" },
+    { id = "HauntedQuest1",       tier = 1,  level = 1975, mob = "Reborn Skeleton",       label = "Reborn Skeleton (Lv 1975)" },
+    { id = "HauntedQuest1",       tier = 2,  level = 2000, mob = "Living Zombie",         label = "Living Zombie (Lv 2000)" },
+    { id = "HauntedQuest2",       tier = 2,  level = 2050, mob = "Posessed Mummy",        label = "Posessed Mummy (Lv 2050)" },
+    { id = "NutsIslandQuest",     tier = 1,  level = 2075, mob = "Peanut Scout",          label = "Peanut Scout (Lv 2075)" },
+    { id = "NutsIslandQuest",     tier = 2,  level = 2100, mob = "Peanut President",      label = "Peanut President (Lv 2100)" },
+    { id = "IceCreamIslandQuest", tier = 1,  level = 2125, mob = "Ice Cream Chef",        label = "Ice Cream Chef (Lv 2125)" },
+    { id = "IceCreamIslandQuest", tier = 2,  level = 2150, mob = "Ice Cream Commander",   label = "Ice Cream Commander (Lv 2150)" },
+    { id = "CakeQuest2",          tier = 1,  level = 2250, mob = "Baking Staff",          label = "Baking Staff (Lv 2250)" },
+    { id = "CakeQuest2",          tier = 2,  level = 2275, mob = "Head Baker",            label = "Head Baker (Lv 2275)" },
+    { id = "ChocQuest1",          tier = 1,  level = 2300, mob = "Cocoa Warrior",         label = "Cocoa Warrior (Lv 2300)" },
+    { id = "ChocQuest1",          tier = 2,  level = 2325, mob = "Chocolate Bar Battler", label = "Chocolate Bar Battler (Lv 2325)" },
+    { id = "ChocQuest2",          tier = 1,  level = 2350, mob = "Sweet Thief",           label = "Sweet Thief (Lv 2350)" },
+    { id = "ChocQuest2",          tier = 2,  level = 2375, mob = "Candy Rebel",           label = "Candy Rebel (Lv 2375)" },
+    { id = "CandyQuest1",         tier = 1,  level = 2400, mob = "Candy Pirate",          label = "Candy Pirate (Lv 2400)" },
+    { id = "CandyQuest1",         tier = 2,  level = 2425, mob = "Snow Demon",            label = "Snow Demon (Lv 2425)" },
+    { id = "TikiQuest1",          tier = 1,  level = 2450, mob = "Isle Outlaw",           label = "Isle Outlaw (Lv 2450)" },
+    { id = "TikiQuest1",          tier = 2,  level = 2475, mob = "Island Boy",            label = "Island Boy (Lv 2475)" },
+    { id = "TikiQuest2",          tier = 1,  level = 2500, mob = "Sun-kissed Warrior",    label = "Sun-kissed Warrior (Lv 2500)" },
+    { id = "TikiQuest2",          tier = 2,  level = 2525, mob = "Isle Champion",         label = "Isle Champion (Lv 2525)" },
+    { id = "TikiQuest3",          tier = 1,  level = 2550, mob = "Serpent Hunter",        label = "Serpent Hunter (Lv 2550)" },
+    { id = "TikiQuest3",          tier = 2,  level = 2575, mob = "Skull Slayer",          label = "Skull Slayer (Lv 2575)" },
+    { id = "SubmergedQuest1",     tier = 1,  level = 2600, mob = "Reef Bandit",           label = "Reef Bandit (Lv 2600)" },
+    { id = "SubmergedQuest1",     tier = 2,  level = 2625, mob = "Coral Pirate",          label = "Coral Pirate (Lv 2625)" },
+    { id = "SubmergedQuest2",     tier = 1,  level = 2650, mob = "Sea Chanter",           label = "Sea Chanter (Lv 2650)" },
+    { id = "SubmergedQuest2",     tier = 2,  level = 2675, mob = "Ocean Prophet",         label = "Ocean Prophet (Lv 2675)" },
+    { id = "SubmergedQuest3",     tier = 1,  level = 2700, mob = "High Disciple",         label = "High Disciple (Lv 2700)" },
+    { id = "SubmergedQuest3",     tier = 2,  level = 2725, mob = "Grand Devotee",         label = "Grand Devotee (Lv 2725)" },
+    { id = "SubmergedQuest4",     tier = 1,  level = 2750, mob = "Abyssal Guard",         label = "Abyssal Guard (Lv 2750)" },
+    { id = "SubmergedQuest4",     tier = 2,  level = 2800, mob = "Tidal Warden",          label = "Tidal Warden (Lv 2800)" },
+    { id = "SubmergedQuest5",     tier = 1,  level = 2875, mob = "Deep Sea Zealot",       label = "Deep Sea Zealot (Lv 2875)" },
+    { id = "SubmergedQuest5",     tier = 2,  level = 2950, mob = "Sunken Sovereign",      label = "Sunken Sovereign (Lv 2950)" },
 }
+
 M.spawns = {
     ["Bandit"] = Vector3.new(1038.0, 20.0, 1550.0),
     ["Monkey"] = Vector3.new(-1866.3, 29.9, 21.6),
@@ -225,6 +231,7 @@ M.spawns = {
     ["Deep Sea Zealot"] = Vector3.new(9710.0, -1985.0, 9920.0),
     ["Sunken Sovereign"] = Vector3.new(9480.0, -1970.0, 10080.0),
 }
+
 M.kills = {
     Bandit = 5, Monkey = 6, Gorilla = 8, Pirate = 8, Brute = 8,
     ["Desert Bandit"] = 8, ["Desert Officer"] = 6, ["Snow Bandit"] = 7, Snowman = 8,
@@ -263,6 +270,7 @@ M.bosses = {
     { name = "Cyborg", level = 675, pos = Vector3.new(6252.4, 9.3, 4941.4) },
     { name = "Ice Admiral", level = 700, pos = Vector3.new(1212.4, 20.4, -1429.6) },
 }
+
 M.bosses2 = {
     { name = "Diamond", level = 750, pos = Vector3.new(-1711.4, 206.0, -97.1) },
     { name = "Jeremy", level = 850, pos = Vector3.new(2338.0, 451.4, 700.1) },
@@ -270,6 +278,7 @@ M.bosses2 = {
     { name = "Awakened Ice Admiral", level = 1400, pos = Vector3.new(6551.8, 325.3, -6989.9) },
     { name = "rip_indra", level = 1500, pos = Vector3.new(-26952.3, 21.5, 329.4) },
 }
+
 M.bosses3 = {
     { name = "Kilo Admiral", level = 1750, pos = Vector3.new(2998.3, 508.8, -7344.3) },
     { name = "Captain Elephant", level = 1875, pos = Vector3.new(-13365.5, 321.2, -8485.0) },
@@ -279,14 +288,16 @@ M.bosses3 = {
     { name = "Tyrant of the Skies", level = 2600, pos = Vector3.new(-16829.4, 210.0, 1753.4) },
     { name = "Abyssal Leviathan", level = 2850, pos = Vector3.new(9559.2, -1990.0, 9798.7) },
 }
+
 M.sea3materials = {
-    { mat = "Fish Tail",       mob = "Fishman Raider" },
-    { mat = "Mystic Droplet",  mob = "Ocean Prophet" },
-    { mat = "Ectoplasm",       mob = "Reborn Skeleton" },
-    { mat = "Dragon Scale",    mob = "Dragon Crew Warrior" },
-    { mat = "Gunpowder",       mob = "Pirate Millionaire" },
-    { mat = "Abyssal Pearl",   mob = "Deep Sea Zealot" },
+    { mat = "Fish Tail",      mob = "Fishman Raider" },
+    { mat = "Mystic Droplet", mob = "Ocean Prophet" },
+    { mat = "Ectoplasm",      mob = "Reborn Skeleton" },
+    { mat = "Dragon Scale",   mob = "Dragon Crew Warrior" },
+    { mat = "Gunpowder",      mob = "Pirate Millionaire" },
+    { mat = "Abyssal Pearl",  mob = "Deep Sea Zealot" },
 }
+
 M.sea2materials = {
     { mat = "Scrap Metal",    mob = "Factory Staff" },
     { mat = "Vampire Fang",   mob = "Vampire" },
@@ -294,14 +305,22 @@ M.sea2materials = {
     { mat = "Conjured Cocoa", mob = "Ship Deckhand" },
     { mat = "Mystic Droplet", mob = "Water Fighter" },
 }
+
 M.selectedBoss = nil
 M.selected = nil
 M._statAuto, M._farmOn, M._bossOn, M._nearestOn, M._berryOn, M._warn = false, false, false, false, false, 0
 M._curKey, M._target = nil, nil
 M._killCount, M._killReq, M._prevAlive = 0, 8, nil
 
-local function commF() local r = RS:FindFirstChild("Remotes"); return r and r:FindFirstChild("CommF_") end
-local function hrp() local ch = LP.Character; return ch and ch:FindFirstChild("HumanoidRootPart") end
+local function commF()
+    local r = RS:FindFirstChild("Remotes")
+    return r and r:FindFirstChild("CommF_")
+end
+
+local function hrp()
+    local ch = LP.Character
+    return ch and ch:FindFirstChild("HumanoidRootPart")
+end
 
 local function net()
     local mods = RS:FindFirstChild("Modules")
@@ -359,16 +378,34 @@ end
 
 local function cleanupPhysics()
     local tp = M._core and M._core.modules.teleport
-    if tp then tp.cancel() end
+    if tp then
+        if tp.stop then tp.stop() elseif tp.cancel then tp.cancel() end
+    end
     M._bringPos = {}
     M._bringing = {}
-    if M._bv then pcall(function() M._bv:Destroy() end); M._bv = nil end
+    if M._bv then
+        pcall(function() M._bv:Destroy() end)
+        M._bv = nil
+    end
     local ch = LP.Character
     if ch then
         for _, v in ipairs(ch:GetDescendants()) do
             if v:IsA("BodyVelocity") and v.Name == "ZebisFarmBV" then
                 pcall(function() v:Destroy() end)
             end
+        end
+        local hum = ch:FindFirstChildOfClass("Humanoid")
+        if hum then hum.PlatformStand = false end
+        for _, part in ipairs(ch:GetDescendants()) do
+            if part:IsA("BasePart") and (part.Name == "UpperTorso" or part.Name == "LowerTorso" or part.Name == "Torso" or part.Name == "Head" or part.Name == "HumanoidRootPart") then
+                part.CanCollide = true
+            end
+        end
+        local root = ch:FindFirstChild("HumanoidRootPart")
+        if root then
+            if root.Anchored then root.Anchored = false end
+            root.AssemblyLinearVelocity = Vector3.zero
+            root.AssemblyAngularVelocity = Vector3.zero
         end
     end
     local enemies = workspace:FindFirstChild("Enemies")
@@ -627,7 +664,11 @@ function M.warnEnemies(want)
     if os.clock() - M._warn < 4 then return end
     M._warn = os.clock()
     local folder, seen, list = workspace:FindFirstChild("Enemies"), {}, {}
-    if folder then for _, e in ipairs(folder:GetChildren()) do if not seen[e.Name] then seen[e.Name] = true; list[#list + 1] = e.Name end end end
+    if folder then
+        for _, e in ipairs(folder:GetChildren()) do
+            if not seen[e.Name] then seen[e.Name] = true; list[#list + 1] = e.Name end
+        end
+    end
     if M._core then M._core.warn("no '" .. want .. "' nearby; enemies:", table.concat(list, ", ")) end
 end
 
@@ -741,7 +782,10 @@ local function loop(flag, fn, interval)
     M._core.spawn(function() while M[flag] do fn(); task.wait(interval) end end)
 end
 
-function M.setStatAuto(on) M._statAuto = on; if on then loop("_statAuto", function() M.addPoint() end, 1) end end
+function M.setStatAuto(on)
+    M._statAuto = on
+    if on then loop("_statAuto", function() M.addPoint() end, 1) end
+end
 
 function M.setBerryFarm(on)
     M._berryOn = on and true or false
@@ -764,7 +808,7 @@ function M.setBerryFarm(on)
             end
             if best and tp and M._berryOn then
                 local pos = best.Parent:GetPivot().Position
-                tp.go(pos + Vector3.new(0, 4, 0))
+                if tp.go then tp.go(pos + Vector3.new(0, 4, 0)) elseif tp.to then tp.to(pos + Vector3.new(0, 4, 0)) end
                 if bestD < 25 then
                     for _, d in ipairs(best.Parent:GetDescendants()) do
                         if d:IsA("ProximityPrompt") and fireproximityprompt then
@@ -777,7 +821,18 @@ function M.setBerryFarm(on)
                 task.wait(1.2)
             end
         end
+        if not M._berryOn then cleanupPhysics() end
     end)
+end
+
+local function moveToPos(tp, pos)
+    if not tp then return end
+    if tp.go then tp.go(pos) elseif tp.to then tp.to(pos) end
+end
+
+local function cancelMove(tp)
+    if not tp then return end
+    if tp.cancel then tp.cancel() elseif tp.cleanPhysics then tp.cleanPhysics() end
 end
 
 function M._farmStep(combat, teleport, gen)
@@ -788,11 +843,11 @@ function M._farmStep(combat, teleport, gen)
 
     local fr = M._core.modules.fruits
     local ffruit, fpart = nil, nil
-    if fr and fr._collect then ffruit, fpart = fr.nearestGroundFruit(M._fruitSkip) end
+    if fr and fr._collect and fr.nearestGroundFruit then ffruit, fpart = fr.nearestGroundFruit(M._fruitSkip) end
     if ffruit and fpart and teleport then
         if not M._farmOn or M._farmGen ~= gen then return end
         M._collecting = true
-        teleport.go(fpart.Position)
+        moveToPos(teleport, fpart.Position)
         M._fruitTries[ffruit] = (M._fruitTries[ffruit] or 0) + 1
         if M._fruitTries[ffruit] > 5 then M._fruitSkip[ffruit] = true end
         task.wait(0.5)
@@ -827,9 +882,9 @@ function M._farmStep(combat, teleport, gen)
         local h = hrp()
         if part and h then
             if (part.Position - h.Position).Magnitude > M.config.hoverRange then
-                teleport.go(part.Position + Vector3.new(0, M.config.heightOffset, 0))
+                moveToPos(teleport, part.Position + Vector3.new(0, M.config.heightOffset, 0))
             else
-                teleport.cancel()
+                cancelMove(teleport)
             end
             if M.config.bring then
                 M.bringMobsSmart(target, part.Position)
@@ -842,10 +897,12 @@ function M._farmStep(combat, teleport, gen)
         local cluster = M.getClusterMobs(q.mob, center, 65)
         M.attackCluster(combat, target, cluster)
 
-        if M.config.useSkillsInFarm and part then
+        if M.config.useSkillsInFarm and part and combat.useSkillsSmart then
             combat.useSkillsSmart(part.Position)
         end
-        if combat.config.targetPlayers then combat.attackPlayersInRange(combat.config.playerRange) end
+        if combat.config and combat.config.targetPlayers and combat.attackPlayersInRange then
+            combat.attackPlayersInRange(combat.config.playerRange)
+        end
         task.wait(M.config.attackInterval)
     else
         M._target = nil
@@ -854,14 +911,15 @@ function M._farmStep(combat, teleport, gen)
             local dist = (h.Position - sp).Magnitude
             if dist > 150 then
                 if not M._farmOn or M._farmGen ~= gen then return end
-                teleport.go(sp + Vector3.new(0, M.config.heightOffset, 0))
-                local waitTime = math.clamp(dist / ((teleport.config and teleport.config.speed) or 250), 0.25, 30)
+                moveToPos(teleport, sp + Vector3.new(0, M.config.heightOffset, 0))
+                local spd = (teleport.config and teleport.config.speed) or teleport.tweenSpeed or 250
+                local waitTime = math.clamp(dist / spd, 0.25, 30)
                 local elapsed = 0
                 while M._farmOn and M._farmGen == gen and elapsed < waitTime do
                     M._lastTick = os.clock()
                     if M.nearestMob(q.mob) then break end
                     if sp.Y < -500 and h.Position.Y > -500 then
-                        teleport.go(sp)
+                        moveToPos(teleport, sp)
                     end
                     task.wait(0.25)
                     elapsed = elapsed + 0.25
@@ -980,7 +1038,7 @@ function M.setNearestFarm(on)
         end
         while M._nearestOn and M._farmGen == gen do
             if M.config.equip then M.equipWeapon() end
-            local target = combat and combat.nearest(1e9)
+            local target = combat and combat.nearest and combat.nearest(1e9)
             if target and teleport and combat and M._nearestOn and M._farmGen == gen then
                 M._target = target
                 M._mobName = target.Name
@@ -988,9 +1046,9 @@ function M.setNearestFarm(on)
                 local h = hrp()
                 if part and h then
                     if (part.Position - h.Position).Magnitude > M.config.hoverRange then
-                        teleport.go(part.Position + Vector3.new(0, M.config.heightOffset, 0))
+                        moveToPos(teleport, part.Position + Vector3.new(0, M.config.heightOffset, 0))
                     else
-                        teleport.cancel()
+                        cancelMove(teleport)
                     end
                     if M.config.bring then M.bringMobsSmart(target, part.Position) end
                 end
@@ -998,8 +1056,10 @@ function M.setNearestFarm(on)
                 local cluster = M.getClusterMobs(nil, center, 65)
                 M.attackCluster(combat, target, cluster)
 
-                if M.config.useSkillsInFarm and part then combat.useSkillsSmart(part.Position) end
-                if combat.config.targetPlayers then combat.attackPlayersInRange(combat.config.playerRange) end
+                if M.config.useSkillsInFarm and part and combat.useSkillsSmart then combat.useSkillsSmart(part.Position) end
+                if combat.config and combat.config.targetPlayers and combat.attackPlayersInRange then
+                    combat.attackPlayersInRange(combat.config.playerRange)
+                end
             else
                 M._target = nil
             end
@@ -1041,7 +1101,9 @@ function M.setBossFarm(on)
         while M._bossOn and M._farmGen == gen do
             if M.config.equip then M.equipWeapon() end
             local b = M.selectedBoss
-            if not b then task.wait(1) else
+            if not b then
+                task.wait(1)
+            else
                 local target = M.nearestMob(b.name)
                 if target and M._bossOn and M._farmGen == gen then
                     M._target = target
@@ -1049,15 +1111,17 @@ function M.setBossFarm(on)
                     local h = hrp()
                     if part and h and teleport then
                         if (part.Position - h.Position).Magnitude > M.config.hoverRange then
-                            teleport.go(part.Position + Vector3.new(0, M.config.heightOffset, 0))
+                            moveToPos(teleport, part.Position + Vector3.new(0, M.config.heightOffset, 0))
                         else
-                            teleport.cancel()
+                            cancelMove(teleport)
                         end
                     end
                     if combat then
                         combat.attackOnce(target)
-                        if M.config.useSkillsInFarm and part then combat.useSkillsSmart(part.Position) end
-                        if combat.config.targetPlayers then combat.attackPlayersInRange(combat.config.playerRange) end
+                        if M.config.useSkillsInFarm and part and combat.useSkillsSmart then combat.useSkillsSmart(part.Position) end
+                        if combat.config and combat.config.targetPlayers and combat.attackPlayersInRange then
+                            combat.attackPlayersInRange(combat.config.playerRange)
+                        end
                     end
                     task.wait(M.config.attackInterval)
                 else
@@ -1065,7 +1129,7 @@ function M.setBossFarm(on)
                     local tp = M._core and M._core.modules.teleport
                     local spPos = M.getDynamicSpawn(b.name) or b.pos
                     if tp and spPos and M._bossOn and M._farmGen == gen then
-                        tp.go(spPos + Vector3.new(0, M.config.heightOffset, 0))
+                        moveToPos(tp, spPos + Vector3.new(0, M.config.heightOffset, 0))
                     end
                     task.wait(1.5)
                 end
@@ -1087,7 +1151,7 @@ function M.setMaterialFarm(on)
         local src = M._matMob or (list[1] and list[1].mob)
         local q = src and entryByMob(list, src)
         if not q then
-            if M._ui then M._ui.notify("Pick a material first") end
+            if M._ui then M._ui.notify("Vui lòng chọn nguyên liệu trước!") end
             setToggleList(M._matToggles, false)
             return
         end
@@ -1177,38 +1241,53 @@ function M.init(Core, UI)
     end
 
     local function buildFarm(page, mobs, bosses, saber, materials)
-        local lvTg = UI.toggle(page, "Auto level farm", "Quest + move to quest mob + attack", false, function(s) M.setFarm(s) end)
+        if not page then return end
+        local lvTg = UI.toggle(page, "Auto level farm", "Tự nhận nhiệm vụ & bay đánh quái theo cấp độ", false, function(s) M.setFarm(s) end)
         M._levelToggles[#M._levelToggles + 1] = lvTg
 
-        local nrTg = UI.toggle(page, "Farm Nearest", "Farm the nearest mob (any type, no quest)", false, function(s) M.setNearestFarm(s) end)
+        local nrTg = UI.toggle(page, "Farm Nearest", "Đánh quái gần nhất mà không nhận nhiệm vụ", false, function(s) M.setNearestFarm(s) end)
         M._nearestToggles[#M._nearestToggles + 1] = nrTg
 
         if materials then
-            local niTg = UI.toggle(page, "Auto Next Island", "Auto-progress: farm the mob matching your level", false, function(s) M.setAutoNextIsland(s) end)
+            local niTg = UI.toggle(page, "Auto Next Island", "Tự động chuyển đảo & quái phù hợp với cấp hiện tại", false, function(s) M.setAutoNextIsland(s) end)
             M._nextIslandToggles[#M._nextIslandToggles + 1] = niTg
         end
+
         local labels = { "Auto (by level)" }
         for _, q in ipairs(mobs) do labels[#labels + 1] = q.label end
-        UI.dropdown(page, "Quest", "Target mob (Auto = by your level)", labels, function(sel)
-            if sel == "Auto (by level)" then M.selected = nil
-            else for _, q in ipairs(mobs) do if q.label == sel then M.selected = q; break end end end
+        UI.dropdown(page, "Quest", "Chọn quái mục tiêu (Auto = tự chọn theo cấp)", labels, function(sel)
+            if sel == "Auto (by level)" then
+                M.selected = nil
+            else
+                for _, q in ipairs(mobs) do if q.label == sel then M.selected = q; break end end
+            end
             M._curKey = nil
         end)
+
         UI.button(page, "Đồng bộ tọa độ quái mới (Auto-Sync)", "Quét trực tiếp tọa độ spawn từ server hiện tại", function()
             local n = M.syncLiveSpawns()
             UI.notify(("Đã cập nhật %d điểm spawn quái từ server!"):format(n))
         end)
-        UI.slider(page, "Height offset", "Studs above the mob", 0, 40, M.config.heightOffset, function(v) M.config.heightOffset = v end)
-        UI.toggle(page, "Bring mob", "Smoothly group mobs using AlignPosition physics", M.config.bring, function(s) M.config.bring = s end)
-        UI.slider(page, "Bring Distance", "Maximum radius to pull mobs together", 50, 500, M.config.bringDistance, function(v) M.config.bringDistance = v end)
-        UI.toggle(page, "Auto skills", "Use unlocked weapon skills while farming", M.config.useSkillsInFarm, function(s) M.config.useSkillsInFarm = s end)
 
-        UI.toggle(page, "Auto attack (mobs)", "Attack the nearest mob (standalone)", false, function(s)
-            if s and M.config.equip then M.equipWeapon() end
-            if combat then combat.setMobAuto(s) end
+        UI.numberInput(page, "Height offset", "Độ cao đứng trên đầu quái (studs)", 0, 40, M.config.heightOffset, function(v)
+            M.config.heightOffset = v
         end)
-        UI.slider(page, "Attack range", "Mob detection radius", 1, 300, combat and combat.config.range or 120, function(v)
-            if combat then combat.config.range = v end
+        UI.toggle(page, "Bring mob", "Gom quái mượt mà bằng vật lý AlignPosition", M.config.bring, function(s)
+            M.config.bring = s
+        end)
+        UI.numberInput(page, "Bring Distance", "Bán kính tối đa gom quái lại một điểm (studs)", 50, 500, M.config.bringDistance, function(v)
+            M.config.bringDistance = v
+        end)
+        UI.toggle(page, "Auto skills", "Tự động dùng chiêu vũ khí khi đang farm", M.config.useSkillsInFarm, function(s)
+            M.config.useSkillsInFarm = s
+        end)
+
+        UI.toggle(page, "Auto attack (mobs)", "Tự đánh quái gần nhất (chạy độc lập)", false, function(s)
+            if s and M.config.equip then M.equipWeapon() end
+            if combat and combat.setMobAuto then combat.setMobAuto(s) end
+        end)
+        UI.numberInput(page, "Attack range", "Tầm phát hiện & đánh quái (studs)", 1, 300, (combat and combat.config and combat.config.range) or 120, function(v)
+            if combat and combat.config then combat.config.range = v end
         end)
 
         UI.section(page, "CHỌN VŨ KHÍ FARM")
@@ -1252,14 +1331,15 @@ function M.init(Core, UI)
         UI.section(page, "BOSS")
         local bl = {}
         for _, b in ipairs(bosses) do bl[#bl + 1] = ("%s (Lv %d)"):format(b.name, b.level) end
-        UI.dropdown(page, "Boss", "Boss to farm (long respawn)", bl, function(sel)
+        M.selectedBoss = bosses[1]
+        UI.dropdown(page, "Boss", "Chọn Boss muốn săn", bl, function(sel)
             for _, b in ipairs(bosses) do if ("%s (Lv %d)"):format(b.name, b.level) == sel then M.selectedBoss = b; break end end
         end)
-        local bossTg = UI.toggle(page, "Farm Boss", "Go to the boss and kill it on respawn", false, function(s) M.setBossFarm(s) end)
+        local bossTg = UI.toggle(page, "Farm Boss", "Tự động bay tới & săn Boss khi hồi sinh", false, function(s) M.setBossFarm(s) end)
         M._bossToggles[#M._bossToggles + 1] = bossTg
 
         if saber then
-            UI.toggle(page, "Auto Saber", "Farm the Saber Expert to unlock the Saber", false, function(s)
+            UI.toggle(page, "Auto Saber", "Tự động săn Saber Expert để mở khóa kiếm Saber", false, function(s)
                 if s then for _, b in ipairs(bosses) do if b.name == "Saber Expert" then M.selectedBoss = b; break end end end
                 M.setBossFarm(s)
             end)
@@ -1269,17 +1349,18 @@ function M.init(Core, UI)
             UI.section(page, "MATERIALS")
             local mlabels = {}
             for _, m in ipairs(materials) do mlabels[#mlabels + 1] = m.mat .. "  (" .. m.mob .. ")" end
-            UI.dropdown(page, "Material", "Material to farm (its source mob)", mlabels, function(sel)
+            M._matMob = materials[1] and materials[1].mob
+            UI.dropdown(page, "Material", "Chọn nguyên liệu cần cày", mlabels, function(sel)
                 for _, m in ipairs(materials) do if (m.mat .. "  (" .. m.mob .. ")") == sel then M._matMob = m.mob; break end end
             end)
-            local matTg = UI.toggle(page, "Material Farm", "Farm the source mob of the selected material", false, function(s) M.setMaterialFarm(s) end)
+            local matTg = UI.toggle(page, "Material Farm", "Tự động farm quái rơi nguyên liệu đã chọn", false, function(s) M.setMaterialFarm(s) end)
             M._matToggles[#M._matToggles + 1] = matTg
         end
 
         UI.section(page, "STATS")
-        UI.dropdown(page, "Stat", "Stat to level up", M.stats, function(s) M.config.stat = s end)
-        UI.slider(page, "Amount", "Points per add", 1, 100, M.config.statAmount, function(v) M.config.statAmount = v end)
-        UI.toggle(page, "Auto add points", "Spend points continuously", false, function(s) M.setStatAuto(s) end)
+        UI.dropdown(page, "Stat", "Chỉ số tự động cộng điểm", M.stats, function(s) M.config.stat = s end)
+        UI.numberInput(page, "Amount", "Số điểm cộng mỗi lần", 1, 100, M.config.statAmount, function(v) M.config.statAmount = v end)
+        UI.toggle(page, "Auto add points", "Tự động cộng điểm liên tục khi có điểm dư", false, function(s) M.setStatAuto(s) end)
     end
 
     buildFarm(UI.page("Farm"), M.sea1, M.bosses, true, nil)
@@ -1287,8 +1368,10 @@ function M.init(Core, UI)
     buildFarm(UI.page("Farm 3"), M.sea3, M.bosses3, false, M.sea3materials)
 
     local mp = UI.page("Farm")
-    UI.section(mp, "CHESTS & BERRIES")
-    UI.toggle(mp, "Auto collect berries", "Automatically harvest nearby BerryBushes", false, function(s) M.setBerryFarm(s) end)
+    if mp then
+        UI.section(mp, "CHESTS & BERRIES")
+        UI.toggle(mp, "Auto collect berries", "Tự động thu hoạch bụi Berry gần đó", false, function(s) M.setBerryFarm(s) end)
+    end
 
     Core.register("farm", M)
     return M

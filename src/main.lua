@@ -15,6 +15,7 @@ UI.build(Core)
 
 local TABS = {
     { "Info",         "Thông tin nhân vật và script" },
+    { "Status",       "Trạng thái Server, Moon, Mirage & Boss" },
     { "Farm",         "Tự làm nhiệm vụ và cày cấp", "Sea1" },
     { "Farm 2",       "Tự làm nhiệm vụ và cày cấp", "Sea2" },
     { "Farm 3",       "Tự làm nhiệm vụ và cày cấp", "Sea3" },
@@ -27,6 +28,8 @@ local TABS = {
     { "Shop 3",       "Mua vật phẩm Biển 3", "Sea3" },
     { "Raids/Events", "Raid, sự kiện biển và Leviathan", "Sea2,Sea3" },
     { "Extras",       "Tộc V4 và boss đặc biệt", "Sea3" },
+    { "ESP",          "Định vị Người chơi, Boss, Trái & Rương" },
+    { "Tối Ưu FPS",   "Giảm lag & Màn hình đen treo máy" },
     { "Player",       "Hiển thị và di chuyển" },
     { "Config",       "Lưu và khôi phục cài đặt" },
     { "Logs",         "Lịch sử hoạt động" },
@@ -34,13 +37,23 @@ local TABS = {
 for _, t in ipairs(TABS) do UI.addTab(t[1], t[2], t[3]) end
 
 local Teleport = genv.__BF_TELEPORT or require(script.Parent.teleport)
-Teleport.init(Core, UI)
+Core.register("teleport", Teleport)
+if Teleport.build then
+    Teleport.build(Core, UI, UI.page("Teleport"), UI.page("Sea"))
+elseif Teleport.init then
+    Teleport.init(Core, UI)
+end
+
 local Combat = genv.__BF_COMBAT or require(script.Parent.combat)
 Combat.init(Core, UI)
 local Farm = genv.__BF_FARM or require(script.Parent.farm)
 Farm.init(Core, UI)
 local Player = genv.__BF_PLAYER or require(script.Parent.player)
 Player.init(Core, UI)
+local ESP = genv.__BF_ESP or require(script.Parent.esp)
+if ESP and ESP.init then ESP.init(Core, UI) end
+local FPS = genv.__BF_FPS or require(script.Parent.fps)
+if FPS and FPS.init then FPS.init(Core, UI) end
 local Fruits = genv.__BF_FRUITS or require(script.Parent.fruits)
 Fruits.init(Core, UI)
 local Shop = genv.__BF_SHOP or require(script.Parent.shop)
@@ -60,18 +73,26 @@ local function forceStopAllFarms()
     if Fruits and Fruits.stop then pcall(Fruits.stop) end
     if Events and Events.stop then pcall(Events.stop) end
     if Extras and Extras.stop then pcall(Extras.stop) end
+    if Player and Player.stop then pcall(Player.stop) end
+    if FPS and FPS.stop then pcall(FPS.stop) end
 
-    -- Đặt lại các toggle farm trên giao diện về false để đồng bộ hiển thị
+    -- Đặt lại các toggle farm/auto trên giao diện về false để đồng bộ hiển thị
     local farmKeys = {
         "Auto level farm", "Farm Nearest", "Auto Next Island",
-        "Auto attack (mobs)", "Auto attack (players)",
+        "Auto attack (mobs)", "Auto attack (players)", "Auto attack players",
+        "Attack players while farming", "Kill aura", "Aimbot",
+        "Silent Aim (Skills & Gun)", "Auto Shoot Gun",
+        "Follow nearest", "1v1 (attack target)", "Spectate nearest", "Auto Bounty",
         "Farm Boss", "Auto Saber", "Material Farm",
         "Auto add points", "Auto collect berries",
         "Auto Second Sea", "Auto Third Sea",
-        "Auto Collect", "Auto Random Fruit", "Auto Store Fruit",
-        "Auto Buy", "Auto Raid", "Auto Awakening",
+        "Grab Fruit", "Fruit Store", "Fruit snipe", "Auto Random Fruit",
+        "Auto collect chests", "Auto Collect", "Auto Store Fruit",
+        "Auto Buy", "Auto Buy Legendary Sword", "Auto Rengoku",
+        "Auto Raid", "Spam Join JobId", "Auto Awakening",
         "Auto Buy Microchip", "Auto Random Bone",
-        "Auto Trial", "Auto Race V4",
+        "Auto Trial", "Auto Race V4", "Auto Cake Prince", "Auto Rip Indra",
+        "Màn hình đen treo máy (Black Screen)",
     }
     if UI._controls then
         for _, k in ipairs(farmKeys) do
@@ -100,6 +121,10 @@ do
         if ok then forceStopAllFarms() end
         UI.notify(ok and ("Loaded: " .. n) or "Not found: " .. tostring(n))
     end)
+    UI.button(page, "Dừng toàn bộ chức năng", "Tắt ngay lập tức mọi vòng lặp đang chạy", function()
+        forceStopAllFarms()
+        UI.notify("Đã tắt toàn bộ chức năng tự động!")
+    end)
     UI.section(page, "Cấu hình gần nhất tự tải khi mở script")
 end
 
@@ -120,7 +145,7 @@ else
     forceStopAllFarms()
 end
 
--- Tự động lưu cấu hình định kỳ mỗi khi có thay đổi (chỉ lưu khi không đang farm hoặc lưu trạng thái cài đặt)
+-- Tự động lưu cấu hình định kỳ mỗi khi có thay đổi
 Core.spawn(function()
     local lastHash = ""
     while Core.alive do

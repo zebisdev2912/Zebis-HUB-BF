@@ -1,15 +1,4 @@
-if Genv.__BF_ESP and type(Genv.__BF_ESP.stop) == "function" then
-    pcall(Genv.__BF_ESP.stop)
-end
-
--- Dọn sạch toàn bộ Billboard/Highlight cũ còn sót lại trong Workspace
-for _, obj in ipairs(workspace:GetDescendants()) do
-    if obj.Name == "ZebisESP_BB" or obj.Name == "ZebisESP_HL" then
-        pcall(function() obj:Destroy() end)
-    end
-end
-
-Genv.__BF_ESP = (function()
+-- ESP: Định vị Người chơi, Trái Ác Quỷ, Rương, Boss & Đảo sự kiện (Highlight + Billboard 3 dòng + Thanh máu mượt)
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local LP = Players.LocalPlayer
@@ -17,10 +6,10 @@ local LP = Players.LocalPlayer
 local M = {}
 
 M.config = {
-    players = true,
-    fruits = true,
+    players = false,
+    fruits = false,
     chests = false,
-    bosses = true,
+    bosses = false,
     islands = false,
     showHp = true,
     showDist = true,
@@ -87,6 +76,14 @@ local function clearByKind(kind)
     for inst, e in pairs(M._entries) do
         if not kind or e.kind == kind then
             destroyEntry(inst)
+        end
+    end
+end
+
+local function purgeAllWorldTags()
+    for _, obj in ipairs(workspace:GetDescendants()) do
+        if obj.Name == "ZebisESP_BB" or obj.Name == "ZebisESP_HL" then
+            pcall(function() obj:Destroy() end)
         end
     end
 end
@@ -168,7 +165,6 @@ local function createVisual(adorneePart, highlightModel, color, hasHpBar, isPlay
         hpBg.BackgroundColor3 = Color3.fromRGB(15, 18, 24)
         hpBg.BackgroundTransparency = 0.1
         hpBg.BorderSizePixel = 0
-        -- Kích thước cố định 64x5px cho Player, 84x5px cho Boss
         hpBg.Size = isPlayer and UDim2.fromOffset(64, 5) or UDim2.fromOffset(84, 5)
         hpBg.Parent = bb
 
@@ -320,9 +316,10 @@ local function scanAndUpdate()
                 local dist = myPos and (part.Position - myPos).Magnitude or 0
                 if dist <= M.config.maxDist then
                     active[obj] = true
+                    local realName = obj:GetAttribute("OriginalName") or obj.Name
                     local e = ensureEntry(obj, "fruit", part, obj, Color3.fromRGB(115, 225, 255), false, false)
                     if e then
-                        updateEntryText(e, "🍎 " .. obj.Name, dist, nil)
+                        updateEntryText(e, "🍎 " .. tostring(realName), dist, nil)
                     end
                 end
             end
@@ -422,12 +419,20 @@ end
 
 function M.stop()
     M._running = false
+    M.config.players = false
+    M.config.fruits = false
+    M.config.chests = false
+    M.config.bosses = false
+    M.config.islands = false
     clearByKind(nil)
+    purgeAllWorldTags()
 end
 
 function M.init(Core, UI)
     M._core, M._ui = Core, UI
-    local page = UI.page("Player")
+    purgeAllWorldTags()
+
+    local page = UI.page("ESP") or UI.page("Player")
     if not page then return M end
 
     UI.section(page, "ESP MỞ RỘNG")
@@ -457,7 +462,7 @@ function M.init(Core, UI)
     UI.toggle(page, "Hiện khoảng cách", "Hiển thị khoảng cách tính theo mét", M.config.showDist, function(v)
         M.config.showDist = v
     end)
-    UI.slider(page, "Tầm quét ESP", "Khoảng cách tối đa hiển thị ESP", 200, 20000, M.config.maxDist, function(v)
+    UI.numberInput(page, "Tầm quét ESP", "Khoảng cách tối đa hiển thị ESP (mét)", 200, 20000, M.config.maxDist, function(v)
         M.config.maxDist = v
     end)
 
@@ -477,4 +482,3 @@ function M.init(Core, UI)
 end
 
 return M
-end)()
