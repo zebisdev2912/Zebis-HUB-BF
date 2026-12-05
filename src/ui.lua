@@ -449,7 +449,7 @@ function UI.slider(parent, label, desc, min, max, default, onChange)
     if val ~= default and onChange then task.defer(onChange, val) end
     return {
         Get = function() return val end,
-        Set = function(_, v) apply(v, true) end,
+        Set = function(v, silent) apply(v, silent ~= false) end,
     }
 end
 
@@ -510,7 +510,7 @@ function UI.dropdown(parent, label, desc, items, onChange)
     if cur ~= (items[1] or "-") and onChange then task.defer(onChange, cur) end
     return {
         Get = function() return cur end,
-        Set = function(_, v) cur = v; pick.Text = cur .. "  v"; UI.saveConfig(label, cur) end,
+        Set = function(v) cur = v; pick.Text = cur .. "  v"; UI.saveConfig(label, cur) end,
         SetItems = rebuild,
         frame = f,
     }

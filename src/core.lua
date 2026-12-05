@@ -67,7 +67,7 @@ function Core.gatherConfig()
     local ui = Core.modules.ui
     if ui and ui._controls then
         for key, c in pairs(ui._controls) do
-            local ok, v = pcall(c.get)
+            local ok, v = pcall(c.Get)
             if ok and v ~= nil then t[key] = v end
         end
     end
@@ -78,7 +78,7 @@ function Core.applyConfig(data)
     if not (ui and ui._controls) then return end
     for key, v in pairs(data or {}) do
         local c = ui._controls[key]
-        if c then pcall(c.set, v) end
+        if c and c.Set then pcall(c.Set, v) end
     end
 end
 function Core.saveConfig(file)
