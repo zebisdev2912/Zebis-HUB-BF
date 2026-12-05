@@ -1495,10 +1495,29 @@ function TP.toIsland(name, speed)
 end
 
 function TP.sea()
+    local info = TP._core and TP._core.modules and TP._core.modules.info
+    if info and info.sea then
+        return info.sea
+    end
+
     local id = game.PlaceId
-    if id == 2753915549 then return "Sea1"
-    elseif id == 4442272183 then return "Sea2"
-    elseif id == 7449423635 then return "Sea3" end
+    if id == 2753915549 or id == 85211729168715 then
+        return "Sea1"
+    elseif id == 4442272183 or id == 79091703265657 then
+        return "Sea2"
+    elseif id == 7449423635 or id == 100117331123089 then
+        return "Sea3"
+    end
+
+    local map = Workspace:FindFirstChild("Map")
+    if map then
+        if map:FindFirstChild("TikiOutpost") or map:FindFirstChild("Turtle") or map:FindFirstChild("PortTown") then
+            return "Sea3"
+        elseif map:FindFirstChild("Dressrosa") or map:FindFirstChild("GreenZone") or map:FindFirstChild("Cafe") then
+            return "Sea2"
+        end
+    end
+
     return "Sea1"
 end
 
@@ -1562,6 +1581,7 @@ function TP.toThirdSea()
 end
 
 function TP.build(Core, UI, page, seaPage)
+    TP._core = Core
     TP.loadWaypoints()
     local curSea = TP.sea()
     UI.setSea(curSea)
