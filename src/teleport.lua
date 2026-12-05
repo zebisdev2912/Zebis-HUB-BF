@@ -1,4 +1,4 @@
--- Teleport: CFrame-tween fly, anti-water dive (supports deep underwater islands), island/boss lists per sea, live map scanner, waypoints.
+-- Teleport: CFrame-tween fly, anti-water dive, Submerged Island portal routing, island/boss lists per sea, live map scanner, waypoints.
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local RunService = game:GetService("RunService")
@@ -8,7 +8,11 @@ local M = {}
 M.config = { speed = 250 }
 M._tween = nil
 M._targetPos = nil
+M._submergedCooldown = 0
 M.waypoints = {}
+
+-- Tọa độ khu vực cổng / tàu ngầm dẫn xuống Submerged Island tại Tiki Outpost
+M.submergedGate = Vector3.new(-16641.5, 35.0, 435.4)
 
 M.islands = {
     { name = "Middle Town",        pos = Vector3.new(-1193.9, 12, -549.8) },
@@ -92,6 +96,89 @@ M.bosses = {
     { name = "Ice Admiral", pos = Vector3.new(1212.4, 20.4, -1429.6) },
 }
 
+local function commF()
+    local r = game:GetService("ReplicatedStorage"):FindFirstChild("Remotes")
+    return r and r:FindFirstChild("CommF_")
+end
+
+local function playerLevel()
+    local ok, lv = pcall(function() return LP.Data.Level.Value end)
+    return (ok and lv) or 0
+end
+
+-- Tự động tìm vị trí thực tế của cổng / tàu ngầm xuống Submerged Island tại Tiki Outpost
+function M.findSubmergedEntrance()
+    local bestPos, bestScore = M.submergedGate, 0
+    for _, folderName in ipairs({ "NPCs", "Map", "_WorldOrigin" }) do
+        local root = workspace:FindFirstChild(folderName)
+        if root then
+            for _, obj in ipairs(root:GetDescendants()) do
+                local n = obj.Name:lower()
+                local score = 0
+                if n:find("submerg") or n:find("submarin") then
+                    score = 3
+                elseif n:find("diver") or n:find("captain") or n:find("portal") then
+                    score = 1
+                end
+                if score > 0 then
+                    local part = obj:IsA("BasePart") and obj
+                        or (obj:IsA("Model") and (obj:FindFirstChild("HumanoidRootPart") or obj.PrimaryPart or obj:FindFirstChildWhichIsA("BasePart")))
+                    -- Cổng vào nằm trên mặt biển (Y > -100) và gần khu vực Tiki Outpost
+                    if part and part.Position.Y > -100 and (part.Position - M.submergedGate).Magnitude < 1800 then
+                        if score >= bestScore then
+                            bestScore = score
+                            bestPos = part.Position + Vector3.new(0, 6, 0)
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return bestPos
+end
+
+-- Kích hoạt cổng / tàu ngầm / NPC đưa xuống Submerged Island
+function M.enterSubmergedGate()
+    if os.clock() - M._submergedCooldown < 1.2 then return end
+    M._submergedCooldown = os.clock()
+
+    local c = commF()
+    if c then
+        pcall(function() c:InvokeServer("SubmergedIsland") end)
+        pcall(function() c:InvokeServer("EnterSubmerged") end)
+        pcall(function() c:InvokeServer("TravelSubmerged") end)
+    end
+
+    local hrp = M.hrp()
+    if not hrp then return end
+
+    for _, folderName in ipairs({ "NPCs", "Map", "_WorldOrigin" }) do
+        local root = workspace:FindFirstChild(folderName)
+        if root then
+            for _, obj in ipairs(root:GetDescendants()) do
+                local n = obj.Name:lower()
+                if n:find("submerg") or n:find("submarin") or n:find("diver") or n:find("captain") or n:find("portal") then
+                    local part = obj:IsA("BasePart") and obj
+                        or (obj:IsA("Model") and (obj:FindFirstChild("HumanoidRootPart") or obj.PrimaryPart or obj:FindFirstChildWhichIsA("BasePart")))
+                    if part and (part.Position - hrp.Position).Magnitude < 140 then
+                        for _, pr in ipairs(obj:GetDescendants()) do
+                            if pr:IsA("ProximityPrompt") and fireproximityprompt then
+                                pcall(fireproximityprompt, pr)
+                            end
+                        end
+                        if firetouchinterest then
+                            pcall(firetouchinterest, hrp, part, 0)
+                            task.wait(0.05)
+                            pcall(firetouchinterest, hrp, part, 1)
+                        end
+                    end
+                end
+            end
+        end
+    end
+    if M._core then M._core.info("activating Submerged Island gate...") end
+end
+
 -- Tự động quét toàn bộ đảo & khu vực thực tế từ map server hiện tại
 function M.scanDynamicLocations()
     local found = {}
@@ -142,6 +229,24 @@ end
 function M.go(pos)
     local hrp = M.hrp()
     if not hrp then return end
+
+    -- Nếu đích ở vùng ngầm Submerged Island (Y < -500) nhưng nhân vật đang ở trên mặt biển (Y > -500):
+    -- Bay trên không tới cổng/tàu ngầm ở Tiki Outpost trước để tránh đâm chéo xuống nước & bị rubberband!
+    local targetIsSubmerged = (pos.Y < -500)
+    local playerIsSubmerged = (hrp.Position.Y < -500)
+
+    if targetIsSubmerged and not playerIsSubmerged then
+        local gatePos = M.findSubmergedEntrance()
+        local distToGate = (hrp.Position - gatePos).Magnitude
+        if distToGate > 25 then
+            pos = gatePos
+        else
+            M.cancel()
+            M.enterSubmergedGate()
+            return
+        end
+    end
+
     if M._tween and M._targetPos and (M._targetPos - pos).Magnitude < 12 then
         return M._tween
     end
@@ -155,11 +260,12 @@ function M.go(pos)
     M.cancel()
     M._targetPos = pos
 
-    -- Hỗ trợ cả đảo trên mặt biển lẫn khu vực ngầm sâu (Submerged Island Y < -200)
-    local isUnderground = (pos.Y < -200)
-    local safeY = isUnderground and pos.Y or math.max(pos.Y, 35)
-    if not isUnderground and hrp.Position.Y < safeY and dist > 60 then
-        hrp.CFrame = CFrame.new(hrp.Position.X, safeY, hrp.Position.Z)
+    -- Giữ độ cao an toàn trên mặt biển (Y >= 45) khi di chuyển ở tầng mặt nước
+    if not playerIsSubmerged then
+        local safeY = math.max(pos.Y, 45)
+        if hrp.Position.Y < safeY and dist > 40 then
+            hrp.CFrame = CFrame.new(hrp.Position.X, safeY, hrp.Position.Z)
+        end
     end
 
     local tw = TweenService:Create(hrp, TweenInfo.new(t, Enum.EasingStyle.Linear), { CFrame = CFrame.new(pos) })
@@ -173,15 +279,6 @@ function M.go(pos)
 end
 
 M.secondSea = { captain = Vector3.new(-1130.2, 9.2, 1714.9), level = 700 }
-
-local function commF()
-    local r = game:GetService("ReplicatedStorage"):FindFirstChild("Remotes")
-    return r and r:FindFirstChild("CommF_")
-end
-local function playerLevel()
-    local ok, lv = pcall(function() return LP.Data.Level.Value end)
-    return (ok and lv) or 0
-end
 
 function M.setAutoSecondSea(on)
     M._seaOn = on

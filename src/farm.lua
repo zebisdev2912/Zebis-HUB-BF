@@ -26,6 +26,11 @@ M._bringPos = {}
 M._simTick = 0
 M._bv = nil
 M._farmGen = 0
+M._levelToggles = {}
+M._nearestToggles = {}
+M._bossToggles = {}
+M._matToggles = {}
+M._nextIslandToggles = {}
 M.stats = { "Melee", "Defense", "Sword", "Gun", "Blox Fruit" }
 
 M.sea1 = {
@@ -299,15 +304,34 @@ M._killCount, M._killReq, M._prevAlive = 0, 8, nil
 local function commF() local r = RS:FindFirstChild("Remotes"); return r and r:FindFirstChild("CommF_") end
 local function hrp() local ch = LP.Character; return ch and ch:FindFirstChild("HumanoidRootPart") end
 
+local function setToggleList(list, state)
+    if not list then return end
+    for _, tg in ipairs(list) do
+        if tg and tg.Get and tg.Set and tg.Get() ~= state then
+            tg.Set(state)
+        end
+    end
+end
+
 local function cleanupPhysics()
     local tp = M._core and M._core.modules.teleport
     if tp then tp.cancel() end
+    M._bringPos = {}
+    M._bringing = {}
     if M._bv then pcall(function() M._bv:Destroy() end); M._bv = nil end
     local ch = LP.Character
     if ch then
         for _, v in ipairs(ch:GetDescendants()) do
             if v:IsA("BodyVelocity") and v.Name == "ZebisFarmBV" then
                 pcall(function() v:Destroy() end)
+            end
+        end
+    end
+    local enemies = workspace:FindFirstChild("Enemies")
+    if enemies then
+        for _, obj in ipairs(enemies:GetDescendants()) do
+            if obj.Name == "ZebisBringAP" or obj.Name == "ZebisBringAtt0" then
+                pcall(function() obj:Destroy() end)
             end
         end
     end
@@ -344,7 +368,7 @@ local function attachAlignBring(mob, mobName, hum, root)
     end
 
     task.spawn(function()
-        while mob.Parent == workspace:FindFirstChild("Enemies") and hum and hum.Health > 0 and root.Parent == mob do
+        while (M._farmOn or M._nearestOn) and mob.Parent == workspace:FindFirstChild("Enemies") and hum and hum.Health > 0 and root.Parent == mob do
             local targetPos = M._bringPos[mobName]
             if not M.config.bring or not targetPos then break end
             if (targetPos - root.Position).Magnitude <= M.config.bringDistance then
@@ -360,6 +384,7 @@ local function attachAlignBring(mob, mobName, hum, root)
 end
 
 function M.bringMobsSmart(targetMob, anchorPos)
+    if not (M._farmOn or M._nearestOn) then return end
     local root = targetMob and (targetMob:FindFirstChild("HumanoidRootPart") or targetMob.PrimaryPart)
     if not root then return end
     local name = targetMob.Name
@@ -571,6 +596,7 @@ function M.equipWeapon(kind)
 end
 
 function M.startQuest()
+    if not M._farmOn then return end
     local c = commF()
     if not c then return end
     local q = M.selected or M.bestForLevel()
@@ -612,7 +638,7 @@ function M.setBerryFarm(on)
                     end
                 end
             end
-            if best and tp then
+            if best and tp and M._berryOn then
                 local pos = best.Parent:GetPivot().Position
                 tp.go(pos + Vector3.new(0, 4, 0))
                 if bestD < 25 then
@@ -630,8 +656,8 @@ function M.setBerryFarm(on)
     end)
 end
 
-function M._farmStep(combat, teleport)
-    if not M._farmOn then return end
+function M._farmStep(combat, teleport, gen)
+    if not M._farmOn or M._farmGen ~= gen then return end
     local q = M.selected or M.bestForLevel()
     M._mobName = q.mob
     local key = q.id .. "#" .. q.tier
@@ -640,6 +666,7 @@ function M._farmStep(combat, teleport)
     local ffruit, fpart = nil, nil
     if fr and fr._collect then ffruit, fpart = fr.nearestGroundFruit(M._fruitSkip) end
     if ffruit and fpart and teleport then
+        if not M._farmOn or M._farmGen ~= gen then return end
         M._collecting = true
         teleport.go(fpart.Position)
         M._fruitTries[ffruit] = (M._fruitTries[ffruit] or 0) + 1
@@ -649,6 +676,7 @@ function M._farmStep(combat, teleport)
     end
     M._collecting = false
 
+    if not M._farmOn or M._farmGen ~= gen then return end
     if M.config.equip then M.equipWeapon() end
 
     local list = M.aliveMobs(q.mob)
@@ -667,6 +695,7 @@ function M._farmStep(combat, teleport)
         M.startQuest()
     end
 
+    if not M._farmOn or M._farmGen ~= gen then return end
     local target = M.nearestMob(q.mob)
     if target and teleport and combat then
         if target ~= M._target then M._target = target end
@@ -682,6 +711,7 @@ function M._farmStep(combat, teleport)
                 M.bringMobsSmart(target, part.Position)
             end
         end
+        if not M._farmOn or M._farmGen ~= gen then return end
         if M.config.equip then M.equipWeapon() end
         if M.config.bring then
             combat.attackMany(list)
@@ -699,11 +729,16 @@ function M._farmStep(combat, teleport)
         if sp and teleport and h then
             local dist = (h.Position - sp).Magnitude
             if dist > 150 then
+                if not M._farmOn or M._farmGen ~= gen then return end
                 teleport.go(sp + Vector3.new(0, M.config.heightOffset, 0))
                 local waitTime = math.clamp(dist / ((teleport.config and teleport.config.speed) or 250), 0.25, 30)
                 local elapsed = 0
-                while M._farmOn and elapsed < waitTime do
+                while M._farmOn and M._farmGen == gen and elapsed < waitTime do
+                    M._lastTick = os.clock()
                     if M.nearestMob(q.mob) then break end
+                    if sp.Y < -500 and h.Position.Y > -500 then
+                        teleport.go(sp)
+                    end
                     task.wait(0.25)
                     elapsed = elapsed + 0.25
                 end
@@ -724,13 +759,16 @@ function M._runFarmLoop()
         if combat and combat.setupHitId then
             combat.setupHitId()
             task.delay(0.7, function()
-                if M._farmOn and M.config.equip then M.equipWeapon() end
+                if M._farmOn and M._farmGen == gen and M.config.equip then M.equipWeapon() end
             end)
         end
         while M._farmOn and M._farmGen == gen do
             M._lastTick = os.clock()
-            local ok, err = pcall(M._farmStep, combat, teleport)
+            local ok, err = pcall(M._farmStep, combat, teleport, gen)
             if not ok and M._core then M._core.warn("farm step:", tostring(err)); task.wait(0.3) end
+        end
+        if not M._farmOn then
+            cleanupPhysics()
         end
     end)
 end
@@ -740,7 +778,8 @@ function M.startWatchdog()
     M._watchdogOn = true
     M._core.spawn(function()
         while M._farmOn do
-            if M._lastTick and (os.clock() - M._lastTick) > 4 then
+            if M._lastTick and (os.clock() - M._lastTick) > 6 then
+                if not M._farmOn then break end
                 if M._core then M._core.warn("farm watchdog: restarting loop") end
                 M._farmGen = (M._farmGen or 0) + 1
                 M._lastTick = os.clock()
@@ -753,14 +792,22 @@ function M.startWatchdog()
 end
 
 function M.setFarm(on)
-    M._farmOn = on and true or false
+    local state = on and true or false
+    M._farmOn = state
     M._farmGen = (M._farmGen or 0) + 1
-    if on then
+    setToggleList(M._levelToggles, state)
+
+    if state then
         M._bossOn, M._nearestOn = false, false
+        setToggleList(M._bossToggles, false)
+        setToggleList(M._nearestToggles, false)
         M.syncLiveSpawns()
     else
-        M._target, M._collecting = nil, false
+        M._target, M._collecting, M._curKey = nil, false, nil
+        setToggleList(M._matToggles, false)
+        setToggleList(M._nextIslandToggles, false)
         cleanupPhysics()
+        if M._core then M._core.info("level farm OFF") end
         return
     end
     if not M._core then return end
@@ -778,14 +825,20 @@ function M.setFarm(on)
 end
 
 function M.setNearestFarm(on)
-    M._nearestOn = on and true or false
+    local state = on and true or false
+    M._nearestOn = state
     M._farmGen = (M._farmGen or 0) + 1
     local gen = M._farmGen
-    if on then
+    setToggleList(M._nearestToggles, state)
+
+    if state then
         M._farmOn, M._bossOn = false, false
+        setToggleList(M._levelToggles, false)
+        setToggleList(M._bossToggles, false)
     else
         M._target = nil
         cleanupPhysics()
+        if M._core then M._core.info("nearest farm OFF") end
         return
     end
     if not M._core then return end
@@ -796,13 +849,13 @@ function M.setNearestFarm(on)
         if combat and combat.setupHitId then
             combat.setupHitId()
             task.delay(0.7, function()
-                if M._nearestOn and M.config.equip then M.equipWeapon() end
+                if M._nearestOn and M._farmGen == gen and M.config.equip then M.equipWeapon() end
             end)
         end
         while M._nearestOn and M._farmGen == gen do
             if M.config.equip then M.equipWeapon() end
             local target = combat and combat.nearest(1e9)
-            if target and teleport and combat then
+            if target and teleport and combat and M._nearestOn and M._farmGen == gen then
                 M._target = target
                 local part = target:FindFirstChild("HumanoidRootPart") or target.PrimaryPart
                 local h = hrp()
@@ -822,19 +875,26 @@ function M.setNearestFarm(on)
             end
             task.wait(M.config.attackInterval)
         end
+        if not M._nearestOn then cleanupPhysics() end
     end)
     M._core.info("nearest farm ON")
 end
 
 function M.setBossFarm(on)
-    M._bossOn = on and true or false
+    local state = on and true or false
+    M._bossOn = state
     M._farmGen = (M._farmGen or 0) + 1
     local gen = M._farmGen
-    if on then
+    setToggleList(M._bossToggles, state)
+
+    if state then
         M._farmOn, M._nearestOn = false, false
+        setToggleList(M._levelToggles, false)
+        setToggleList(M._nearestToggles, false)
     else
         M._target = nil
         cleanupPhysics()
+        if M._core then M._core.info("boss farm OFF") end
         return
     end
     if not M._core then return end
@@ -844,7 +904,7 @@ function M.setBossFarm(on)
         if combat and combat.setupHitId then
             combat.setupHitId()
             task.delay(0.7, function()
-                if M._bossOn and M.config.equip then M.equipWeapon() end
+                if M._bossOn and M._farmGen == gen and M.config.equip then M.equipWeapon() end
             end)
         end
         while M._bossOn and M._farmGen == gen do
@@ -852,7 +912,7 @@ function M.setBossFarm(on)
             local b = M.selectedBoss
             if not b then task.wait(1) else
                 local target = M.nearestMob(b.name)
-                if target then
+                if target and M._bossOn and M._farmGen == gen then
                     M._target = target
                     local part = target:FindFirstChild("HumanoidRootPart") or target.PrimaryPart
                     local h = hrp()
@@ -873,11 +933,14 @@ function M.setBossFarm(on)
                     M._target = nil
                     local tp = M._core and M._core.modules.teleport
                     local spPos = M.getDynamicSpawn(b.name) or b.pos
-                    if tp and spPos then tp.go(spPos + Vector3.new(0, M.config.heightOffset, 0)) end
+                    if tp and spPos and M._bossOn and M._farmGen == gen then
+                        tp.go(spPos + Vector3.new(0, M.config.heightOffset, 0))
+                    end
                     task.wait(1.5)
                 end
             end
         end
+        if not M._bossOn then cleanupPhysics() end
     end)
     M._core.info("boss farm ON")
 end
@@ -887,11 +950,16 @@ local function entryByMob(list, mob)
 end
 
 function M.setMaterialFarm(on)
+    setToggleList(M._matToggles, on and true or false)
     if on then
         local list = M.currentList()
         local src = M._matMob or (list[1] and list[1].mob)
         local q = src and entryByMob(list, src)
-        if not q then if M._ui then M._ui.notify("Pick a material first") end return end
+        if not q then
+            if M._ui then M._ui.notify("Pick a material first") end
+            setToggleList(M._matToggles, false)
+            return
+        end
         M.selected, M._curKey = q, nil
         if M._ui then M._ui.notify("Material farm: " .. src) end
     end
@@ -899,6 +967,7 @@ function M.setMaterialFarm(on)
 end
 
 function M.setAutoNextIsland(on)
+    setToggleList(M._nextIslandToggles, on and true or false)
     if on then M.selected, M._curKey = nil, nil end
     M.setFarm(on)
 end
@@ -906,7 +975,12 @@ end
 function M.stop()
     M._statAuto, M._farmOn, M._bossOn, M._nearestOn, M._berryOn = false, false, false, false, false
     M._farmGen = (M._farmGen or 0) + 1
-    M._target, M._collecting = nil, false
+    M._target, M._collecting, M._curKey = nil, false, nil
+    setToggleList(M._levelToggles, false)
+    setToggleList(M._nearestToggles, false)
+    setToggleList(M._bossToggles, false)
+    setToggleList(M._matToggles, false)
+    setToggleList(M._nextIslandToggles, false)
     cleanupPhysics()
     local h = hrp()
     if h and h.Anchored then h.Anchored = false end
@@ -972,10 +1046,15 @@ function M.init(Core, UI)
     end
 
     local function buildFarm(page, mobs, bosses, saber, materials)
-        UI.toggle(page, "Auto level farm", "Quest + move to quest mob + attack", false, function(s) M.setFarm(s) end)
-        UI.toggle(page, "Farm Nearest", "Farm the nearest mob (any type, no quest)", false, function(s) M.setNearestFarm(s) end)
+        local lvTg = UI.toggle(page, "Auto level farm", "Quest + move to quest mob + attack", false, function(s) M.setFarm(s) end)
+        M._levelToggles[#M._levelToggles + 1] = lvTg
+
+        local nrTg = UI.toggle(page, "Farm Nearest", "Farm the nearest mob (any type, no quest)", false, function(s) M.setNearestFarm(s) end)
+        M._nearestToggles[#M._nearestToggles + 1] = nrTg
+
         if materials then
-            UI.toggle(page, "Auto Next Island", "Auto-progress: farm the mob matching your level", false, function(s) M.setAutoNextIsland(s) end)
+            local niTg = UI.toggle(page, "Auto Next Island", "Auto-progress: farm the mob matching your level", false, function(s) M.setAutoNextIsland(s) end)
+            M._nextIslandToggles[#M._nextIslandToggles + 1] = niTg
         end
         local labels = { "Auto (by level)" }
         for _, q in ipairs(mobs) do labels[#labels + 1] = q.label end
@@ -1045,7 +1124,9 @@ function M.init(Core, UI)
         UI.dropdown(page, "Boss", "Boss to farm (long respawn)", bl, function(sel)
             for _, b in ipairs(bosses) do if ("%s (Lv %d)"):format(b.name, b.level) == sel then M.selectedBoss = b; break end end
         end)
-        UI.toggle(page, "Farm Boss", "Go to the boss and kill it on respawn", false, function(s) M.setBossFarm(s) end)
+        local bossTg = UI.toggle(page, "Farm Boss", "Go to the boss and kill it on respawn", false, function(s) M.setBossFarm(s) end)
+        M._bossToggles[#M._bossToggles + 1] = bossTg
+
         if saber then
             UI.toggle(page, "Auto Saber", "Farm the Saber Expert to unlock the Saber", false, function(s)
                 if s then for _, b in ipairs(bosses) do if b.name == "Saber Expert" then M.selectedBoss = b; break end end end
@@ -1060,7 +1141,8 @@ function M.init(Core, UI)
             UI.dropdown(page, "Material", "Material to farm (its source mob)", mlabels, function(sel)
                 for _, m in ipairs(materials) do if (m.mat .. "  (" .. m.mob .. ")") == sel then M._matMob = m.mob; break end end
             end)
-            UI.toggle(page, "Material Farm", "Farm the source mob of the selected material", false, function(s) M.setMaterialFarm(s) end)
+            local matTg = UI.toggle(page, "Material Farm", "Farm the source mob of the selected material", false, function(s) M.setMaterialFarm(s) end)
+            M._matToggles[#M._matToggles + 1] = matTg
         end
 
         UI.section(page, "STATS")
