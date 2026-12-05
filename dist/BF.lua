@@ -1181,12 +1181,12 @@ return UI
 end
 
 __MODULES["teleport"] = function()
--- Teleport: Di chuyển thông minh (TweenManager, Cổng Sea 2/3, Bypass TP, LoD Island, Waypoints)
+-- Teleport: Di chuyển thông minh (Heartbeat Adaptive Stepper, Chọn Bay / Đi Thuyền, Cổng Sea 2/3, Temple/Submerged/Mirror, Bypass TP, LoD Island, Waypoints)
 local Players = game:GetService("Players")
-local TweenService = game:GetService("TweenService")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CollectionService = game:GetService("CollectionService")
+local UserInputService = game:GetService("UserInputService")
 local HttpService = game:GetService("HttpService")
 local Workspace = game:GetService("Workspace")
 
@@ -1196,8 +1196,20 @@ TP._moving = false
 TP._activeTween = nil
 TP._noclipConn = nil
 TP._lodTag = nil
+TP._boatTaskId = 0
+TP._lastCall = 0
+TP._lastTP = 0
+TP._lastCF = nil
 TP.bypassEnabled = false
 TP.tweenSpeed = 325
+TP.boatSpeed = 420
+TP.moveMode = "Bay (Tween)" -- "Bay (Tween)" hoặc "Đi thuyền (Boat)"
+
+-- Bộ điều tốc chống giật lùi (Adaptive Speed Cap từ logic B())
+local speedState = {
+    cap = 350,
+    nextRaise = 0,
+}
 
 -- Cổng dịch chuyển nhanh Sea 2 & Sea 3
 local PORTALS = {
@@ -1213,6 +1225,37 @@ local PORTALS = {
         { name = "Castle on the Sea", pos = Vector3.new(-5083.26, 314.60, -3175.67) },
         { name = "Temple of Time", pos = Vector3.new(28286.35, 14895.30, 102.62) },
     }
+}
+
+-- Bến cảng NPC Boat Dealer dự phòng theo từng Sea
+local BOAT_DEALERS = {
+    Sea1 = {
+        Vector3.new(1041, 16, 1450),     -- Starter Pirate
+        Vector3.new(-2575, 7, 2070),     -- Starter Marine
+        Vector3.new(-1612, 12, 320),     -- Jungle
+        Vector3.new(-1150, 5, 3860),     -- Pirate Village
+        Vector3.new(-625, 8, 1550),      -- Middle Town
+        Vector3.new(-4920, 20, 4290),    -- Marine Fortress
+        Vector3.new(4880, 6, 760),       -- Prison
+        Vector3.new(-1440, 7, -2820),    -- Colosseum
+        Vector3.new(5130, 6, 4120),      -- Fountain City
+    },
+    Sea2 = {
+        Vector3.new(-35, 18, 2930),      -- Kingdom of Rose (Bến cảng chính)
+        Vector3.new(-1005, 15, 1420),    -- Kingdom of Rose (Bến phụ)
+        Vector3.new(-2440, 18, -3250),   -- Green Zone
+        Vector3.new(-6030, 15, -5100),   -- Hot and Cold
+        Vector3.new(-3040, 18, -10100),  -- Forgotten Island
+    },
+    Sea3 = {
+        Vector3.new(-290, 20, 5420),     -- Port Town
+        Vector3.new(5230, 20, -420),     -- Hydra Island
+        Vector3.new(-5075, 20, -2450),   -- Castle on the Sea
+        Vector3.new(-13250, 20, -7600),  -- Floating Turtle
+        Vector3.new(-9520, 20, 5820),    -- Haunted Castle
+        Vector3.new(-2120, 20, -10220),  -- Sea of Treats
+        Vector3.new(-16220, 15, 460),    -- Tiki Outpost
+    },
 }
 
 TP.ISLANDS = {
@@ -1267,6 +1310,12 @@ local function commF(...)
     end
 end
 
+local function netRF(name)
+    local mods = ReplicatedStorage:FindFirstChild("Modules")
+    local net = mods and mods:FindFirstChild("Net")
+    return net and net:FindFirstChild("RF/" .. name)
+end
+
 function TP.hrp()
     local c = lp.Character
     return c and c:FindFirstChild("HumanoidRootPart")
@@ -1299,23 +1348,29 @@ function TP.clearLoD()
     end
 end
 
--- Dọn dẹp sạch sẽ vật lý & Tween khi dừng di chuyển
-function TP.cleanPhysics()
+function TP.cancelMoveOnly()
     if TP._activeTween then
         pcall(function() TP._activeTween:Cancel() end)
         TP._activeTween = nil
     end
+    TP._moving = false
+end
+
+-- Dọn dẹp sạch sẽ vật lý & vòng lặp bay khi dừng di chuyển
+function TP.cleanPhysics()
+    TP.cancelMoveOnly()
     if TP._noclipConn then
         pcall(function() TP._noclipConn:Disconnect() end)
         TP._noclipConn = nil
     end
-    TP._moving = false
     local c = lp.Character
     if c then
         local h = c:FindFirstChild("HumanoidRootPart")
         if h then
             local bv = h:FindFirstChild("ZebisFloat")
             if bv then bv:Destroy() end
+            local ff = h:FindFirstChild("FloatForce")
+            if ff then ff:Destroy() end
             h.AssemblyLinearVelocity = Vector3.zero
             h.AssemblyAngularVelocity = Vector3.zero
         end
@@ -1330,6 +1385,7 @@ function TP.cleanPhysics()
 end
 
 function TP.stop()
+    TP._boatTaskId = TP._boatTaskId + 1
     TP.cleanPhysics()
     TP.clearLoD()
 end
@@ -1365,28 +1421,243 @@ local function enableFlightPhysics()
     end
 end
 
+-- Thoát ghế ngồi chuẩn xác khi đang ngồi thuyền/ghế
+local function standUpIfSitting()
+    local c = lp.Character
+    local h = c and c:FindFirstChild("HumanoidRootPart")
+    local hum = c and c:FindFirstChildOfClass("Humanoid")
+    if not (h and hum and hum.Sit) then return false end
+
+    TP.cancelMoveOnly()
+    task.wait(0.08)
+    pcall(function()
+        UserInputService:SendKeyEvent(true, Enum.KeyCode.Space, false, game)
+        task.wait()
+        UserInputService:SendKeyEvent(false, Enum.KeyCode.Space, false, game)
+    end)
+    task.wait(0.08)
+    local eff = h:FindFirstChild("EffectsSY")
+    if eff then eff:Destroy() end
+    hum.Jump = true
+    task.wait(0.08)
+    h.CFrame = h.CFrame * CFrame.new(0, 10, 0)
+    return true
+end
+
+-- Bộ di chuyển Heartbeat mượt + tự giảm tốc khi bị giật lùi (từ logic B())
+local function runSmoothStepper(targetPart, goalCF, speed, stopRadius, onDone, isBoat)
+    if not targetPart or typeof(goalCF) ~= "CFrame" then return end
+    local char = lp.Character
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+    if not char or not hum or hum.Health <= 0 then return end
+    if not isBoat and targetPart.Parent ~= char then return end
+
+    if tick() - TP._lastTP < 0.35 and TP._lastCF == goalCF and TP._moving then
+        return TP._activeTween
+    end
+
+    TP.cancelMoveOnly()
+    TP._lastTP = tick()
+    TP._lastCF = goalCF
+
+    local baseSpeed = math.max(tonumber(speed) or TP.tweenSpeed or 325, 1)
+    local arriveDist = tonumber(stopRadius) or 2.5
+    speedState.cap = math.max(speedState.cap, baseSpeed)
+
+    local cancelled = false
+    local handle = {}
+    function handle:Cancel()
+        cancelled = true
+        if TP._activeTween == handle then
+            TP._activeTween = nil
+        end
+    end
+
+    TP._activeTween = handle
+    TP._moving = true
+    if not isBoat then
+        enableFlightPhysics()
+    end
+
+    task.spawn(function()
+        local curPos = targetPart.Position
+        local targetPos = goalCF.Position
+        local remDist = (targetPos - curPos).Magnitude
+        local bestDist = math.huge
+        local lastProgressTime = tick()
+        local trackAntiLag = true
+        local prevStepPos, prevActualDist = nil, nil
+        local minSafeSpeed = 160
+        local maxStepClamp = isBoat and 70 or 45
+
+        while not cancelled do
+            local ch = lp.Character
+            local hObj = ch and ch:FindFirstChildOfClass("Humanoid")
+            if ch ~= char or not hObj or hObj.Health <= 0 or not targetPart.Parent or targetPart.Anchored or remDist <= arriveDist then
+                break
+            end
+            if not isBoat and targetPart.Parent ~= ch then
+                break
+            end
+
+            local dt = RunService.Heartbeat:Wait()
+            if cancelled then break end
+
+            local actualPos = targetPart.Position
+            local actualDist = (targetPos - actualPos).Magnitude
+
+            if actualDist < bestDist - 5 then
+                bestDist = actualDist
+                lastProgressTime = tick()
+            elseif tick() - lastProgressTime > 2.5 then
+                trackAntiLag = false
+            end
+
+            local maxStep = math.min(math.min(baseSpeed, speedState.cap) * dt, maxStepClamp)
+
+            -- Phát hiện bị kéo giật lùi -> giảm 30% tốc độ trong 3s rồi hồi dần 8% mỗi 1.5s
+            if trackAntiLag and prevStepPos and prevActualDist and actualDist > prevActualDist + maxStep then
+                speedState.cap = math.max(speedState.cap * 0.7, minSafeSpeed)
+                speedState.nextRaise = tick() + 3
+                curPos = actualPos
+            elseif trackAntiLag and prevStepPos and (actualPos - prevStepPos).Magnitude > maxStep then
+                curPos = actualPos
+            end
+
+            local deltaVec = targetPos - curPos
+            local stepDist = deltaVec.Magnitude
+            local moveLen = math.min(math.min(baseSpeed, speedState.cap) * dt, maxStepClamp)
+
+            if stepDist > moveLen and tick() >= speedState.nextRaise then
+                speedState.cap = math.min(speedState.cap * 1.08, baseSpeed)
+                speedState.nextRaise = tick() + 1.5
+            end
+
+            if stepDist <= moveLen or stepDist <= 0.05 then
+                curPos = targetPos
+            else
+                curPos = curPos + (deltaVec / stepDist) * moveLen
+            end
+
+            remDist = (targetPos - curPos).Magnitude
+            if not isBoat then
+                enableFlightPhysics()
+            end
+            targetPart.CFrame = CFrame.new(curPos) * goalCF.Rotation
+            targetPart.AssemblyLinearVelocity = Vector3.zero
+            targetPart.AssemblyAngularVelocity = Vector3.zero
+
+            prevStepPos = curPos
+            prevActualDist = actualDist
+        end
+
+        if not cancelled and targetPart.Parent and (targetPos - targetPart.Position).Magnitude <= arriveDist then
+            targetPart.CFrame = goalCF
+            targetPart.AssemblyLinearVelocity = Vector3.zero
+            targetPart.AssemblyAngularVelocity = Vector3.zero
+        end
+
+        if TP._activeTween == handle then
+            TP._activeTween = nil
+            if not isBoat then
+                TP.cleanPhysics()
+            else
+                TP._moving = false
+            end
+            if not cancelled and onDone then
+                onDone()
+            end
+        end
+    end)
+
+    return handle
+end
+
+-- Xử lý các tuyến đường đặc biệt ở Sea 3 (Temple of Time, Submerged Island, CakeLoaf Mirror)
+local function handleSpecialSea3Routes(h, targetPos, speed)
+    if TP.sea() ~= "Sea3" then return false end
+
+    -- 1. Thoát khỏi Temple of Time khi mục tiêu ở bên ngoài
+    local templePos = Vector3.new(28609.39, 14896.53, 106.42)
+    if (targetPos - templePos).Magnitude > 3000 and (templePos - h.Position).Magnitude <= 3000 then
+        runSmoothStepper(h, CFrame.new(templePos), 400, 8)
+        if (templePos - h.Position).Magnitude < 10 then
+            commF("RaceV4Progress", "Check")
+            commF("RaceV4Progress", "TeleportBack")
+            TP.stop()
+        end
+        return true
+    end
+
+    -- 2. Di chuyển vào / ra Submerged Island bằng tàu ngầm
+    local subCenter = Vector3.new(11538.60, -2154.70, 9827.31)
+    if (targetPos - subCenter).Magnitude <= 3000 and (subCenter - h.Position).Magnitude > 3000 then
+        local dockCF = CFrame.new(-16269.41, 23.98, 1371.66)
+        runSmoothStepper(h, dockCF, 350, 8)
+        if (dockCF.Position - h.Position).Magnitude < 10 then
+            local rfSpeak = netRF("SubmarineWorkerSpeak")
+            if rfSpeak then pcall(function() rfSpeak:InvokeServer("TravelToSubmergedIsland") end) end
+            commF("SetLastSpawnPoint", "SubmergedIsland")
+            TP.stop()
+        end
+        return true
+    end
+    if (targetPos - subCenter).Magnitude > 3000 and (subCenter - h.Position).Magnitude <= 3000 then
+        local exitDockCF = CFrame.new(11427.92, -2156.36, 9726.24)
+        runSmoothStepper(h, exitDockCF, 350, 8)
+        if (exitDockCF.Position - h.Position).Magnitude < 10 then
+            local rfSub = netRF("SubmarineTransportation")
+            if rfSub then
+                pcall(function() rfSub:InvokeServer("GetAvailableLocations") end)
+                pcall(function() rfSub:InvokeServer("InitiateTeleport", "Tiki Outpost") end)
+            end
+            TP.stop()
+        end
+        return true
+    end
+
+    -- 3. Bay qua gương BigMirror trong CakeLoaf (Mirror Dimension)
+    local mirrorGoal = Vector3.new(-1990.67, 4532.97, -14973.67)
+    if (mirrorGoal - targetPos).Magnitude <= 1000 and (mirrorGoal - h.Position).Magnitude > 1000 then
+        local map = Workspace:FindFirstChild("Map")
+        local cakeLoaf = map and map:FindFirstChild("CakeLoaf")
+        local bigMirror = cakeLoaf and cakeLoaf:FindFirstChild("BigMirror")
+        local mainPart = bigMirror and bigMirror:FindFirstChild("Main")
+        if mainPart then
+            runSmoothStepper(h, mainPart.CFrame, 400, 8)
+            return true
+        end
+    end
+
+    return false
+end
+
 -- Kiểm tra cổng dịch chuyển gần mục tiêu nhất
 local function tryUsePortal(targetPos)
     local h = TP.hrp()
     if not h then return false end
     local curDist = (h.Position - targetPos).Magnitude
-    if curDist < 1800 then return false end
+    if curDist < 3000 then return false end
 
-    local seaList = PORTALS[TP.sea()]
+    local curSea = TP.sea()
+    local seaList = PORTALS[curSea]
     if not seaList then return false end
 
-    local bestPortal, bestDist = nil, curDist - 900
+    local bestPortal, bestDist = nil, 3000
     for _, portal in ipairs(seaList) do
-        local d = (portal.pos - targetPos).Magnitude
-        if d < bestDist then
-            bestDist = d
-            bestPortal = portal
+        local skip = (curSea == "Sea3" and portal.name ~= "Temple of Time")
+        if not skip then
+            local d = (portal.pos - targetPos).Magnitude
+            if d <= 3000 and d < bestDist then
+                bestDist = d
+                bestPortal = portal
+            end
         end
     end
 
     if bestPortal then
         commF("requestEntrance", bestPortal.pos)
-        task.wait(0.35)
+        task.wait(0.2)
         return true
     end
     return false
@@ -1403,7 +1674,6 @@ local function tryBypassTeleport(targetPos)
     local curDist = (h.Position - targetPos).Magnitude
     if curDist < 1500 then return false end
 
-    -- Không bypass khi đang cầm vật phẩm quan trọng (Chalice, Fist, Flower, Fruit...)
     local bp = lp:FindFirstChild("Backpack")
     local function hasSpecialItem(container)
         if not container then return false end
@@ -1428,29 +1698,42 @@ local function tryBypassTeleport(targetPos)
     return true
 end
 
-function TP.to(target, speed, onDone)
+-- Hàm bay mượt trực tiếp bằng Heartbeat Stepper (không mua thuyền)
+function TP.flyTo(target, speed, onDone, exactClose)
     if typeof(target) == "Vector3" then target = CFrame.new(target) end
     local h = TP.hrp()
     if not h or not target then return end
 
+    TP._lastCall = tick()
+
+    if standUpIfSitting() then
+        h = TP.hrp()
+        if not h then return end
+    end
+
     TP.loadIslandAt(target.Position)
 
-    -- Nếu khoảng cách cực gần (< 12 studs), đặt thẳng vị trí
     local dist = (h.Position - target.Position).Magnitude
-    if dist < 12 then
+    local snapRange = exactClose and 8 or 12
+    if dist < snapRange then
+        TP.cancelMoveOnly()
+        enableFlightPhysics()
         h.CFrame = target
+        TP.cleanPhysics()
         if onDone then onDone() end
         return
     end
 
-    -- Thử qua cổng dịch chuyển trước
+    if handleSpecialSea3Routes(h, target.Position, speed) then
+        return
+    end
+
     if tryUsePortal(target.Position) then
         h = TP.hrp()
         if not h then return end
         dist = (h.Position - target.Position).Magnitude
     end
 
-    -- Thử Bypass TP nếu người dùng bật
     if dist > 2000 and TP.bypassEnabled then
         if tryBypassTeleport(target.Position) then
             h = TP.hrp()
@@ -1459,32 +1742,227 @@ function TP.to(target, speed, onDone)
         end
     end
 
-    if TP._activeTween then
-        pcall(function() TP._activeTween:Cancel() end)
-        TP._activeTween = nil
+    -- Nhấc nhẹ độ cao nếu đang ở sát đáy biển (-100 < Y < -60)
+    if h.Position.Y < -60 and h.Position.Y > -100 then
+        h.CFrame = h.CFrame * CFrame.new(0, 20, 0)
     end
 
-    TP._moving = true
-    enableFlightPhysics()
-
-    local spd = speed or TP.tweenSpeed or 325
-    local duration = math.max(0.05, dist / spd)
-    local tw = TweenService:Create(h, TweenInfo.new(duration, Enum.EasingStyle.Linear), { CFrame = target })
-    TP._activeTween = tw
-
-    tw.Completed:Connect(function(state)
-        if TP._activeTween == tw then
-            TP._activeTween = nil
-        end
-        if state == Enum.PlaybackState.Completed then
-            TP.cleanPhysics()
-            if onDone then onDone() end
-        end
-    end)
-
-    tw:Play()
-    return tw
+    return runSmoothStepper(h, target, speed or TP.tweenSpeed or 325, 2.5, onDone, false)
 end
+
+-- =========================================================================
+-- HỆ THỐNG TỰ ĐỘNG MUA THUYỀN & LÁI THUYỀN BAY ĐẾN ĐÍCH (BOAT FLY)
+-- =========================================================================
+
+local function findNearestBoatDealerPos()
+    local h = TP.hrp()
+    if not h then return nil end
+
+    local bestPos, bestDist = nil, math.huge
+
+    -- 1. Quét các NPC bán thuyền đang spawn trong Workspace.NPCs
+    local npcs = Workspace:FindFirstChild("NPCs")
+    if npcs then
+        for _, npc in ipairs(npcs:GetChildren()) do
+            if npc.Name:find("Boat Dealer") then
+                local root = npc:FindFirstChild("HumanoidRootPart") or npc:FindFirstChildWhichIsA("BasePart")
+                if root then
+                    local d = (root.Position - h.Position).Magnitude
+                    if d < bestDist then
+                        bestDist = d
+                        bestPos = root.Position
+                    end
+                end
+            end
+        end
+    end
+
+    -- 2. So sánh thêm với danh sách tọa độ bến cảng cố định của Sea hiện tại
+    local list = BOAT_DEALERS[TP.sea()] or {}
+    for _, pos in ipairs(list) do
+        local d = (pos - h.Position).Magnitude
+        if d < bestDist then
+            bestDist = d
+            bestPos = pos
+        end
+    end
+
+    return bestPos
+end
+
+local function findMyBoat()
+    local boatsFolder = Workspace:FindFirstChild("Boats")
+    if not boatsFolder then return nil, nil end
+
+    for _, boat in ipairs(boatsFolder:GetChildren()) do
+        if boat:IsA("Model") then
+            local seat = boat:FindFirstChildWhichIsA("VehicleSeat", true)
+            if seat then
+                local ownerVal = boat:FindFirstChild("Owner")
+                local isMine = false
+                if ownerVal and ownerVal:IsA("ObjectValue") and ownerVal.Value == lp then
+                    isMine = true
+                elseif ownerVal and ownerVal:IsA("StringValue") and ownerVal.Value == lp.Name then
+                    isMine = true
+                elseif boat:GetAttribute("Owner") == lp.Name then
+                    isMine = true
+                elseif seat.Occupant and seat.Occupant.Parent == lp.Character then
+                    isMine = true
+                end
+
+                if isMine then
+                    return boat, seat
+                end
+            end
+        end
+    end
+    return nil, nil
+end
+
+local function buyBoatAtDealer()
+    local boatChoices = { "Brigade", "PirateBrigade", "Sloop", "Dinghy" }
+    for _, boatName in ipairs(boatChoices) do
+        local ok, res = commF("BuyBoat", boatName)
+        if ok and res ~= false then
+            task.wait(0.45)
+            local boat, seat = findMyBoat()
+            if boat and seat then
+                return boat, seat
+            end
+        end
+    end
+    return findMyBoat()
+end
+
+local function waitFlyTo(cf, speed, taskId)
+    local done = false
+    TP.flyTo(cf, speed, function()
+        done = true
+    end)
+    while not done and TP._boatTaskId == taskId do
+        task.wait(0.05)
+    end
+    return TP._boatTaskId == taskId
+end
+
+function TP.boatTo(target, speed, onDone)
+    if typeof(target) == "Vector3" then target = CFrame.new(target) end
+    local h = TP.hrp()
+    if not h or not target then return end
+
+    -- Nếu đích quá gần (< 450 studs), bay thẳng bằng Heartbeat Stepper luôn
+    if (h.Position - target.Position).Magnitude < 450 then
+        return TP.flyTo(target, speed, onDone)
+    end
+
+    TP.stop()
+    TP._boatTaskId = TP._boatTaskId + 1
+    local taskId = TP._boatTaskId
+
+    task.spawn(function()
+        local boat, seat = findMyBoat()
+
+        -- Nếu chưa có thuyền hoặc thuyền đang ở quá xa (> 600 studs), đi tới NPC bán thuyền gần nhất
+        if not (boat and seat) or (seat.Position - h.Position).Magnitude > 600 then
+            local dealerPos = findNearestBoatDealerPos()
+            if not dealerPos then
+                TP.flyTo(target, speed, onDone)
+                return
+            end
+
+            if not waitFlyTo(CFrame.new(dealerPos + Vector3.new(0, 3, 4)), TP.tweenSpeed, taskId) then
+                return
+            end
+            task.wait(0.2)
+            if TP._boatTaskId ~= taskId then return end
+
+            boat, seat = buyBoatAtDealer()
+        end
+
+        if not (boat and seat) or TP._boatTaskId ~= taskId then
+            if TP._boatTaskId == taskId then
+                TP.flyTo(target, speed, onDone)
+            end
+            return
+        end
+
+        -- Bay tới vị trí ghế lái và ngồi vào thuyền
+        if not waitFlyTo(seat.CFrame * CFrame.new(0, 2, 0), TP.tweenSpeed, taskId) then
+            return
+        end
+
+        local char = lp.Character
+        local hum = char and char:FindFirstChildOfClass("Humanoid")
+        if hum and seat then
+            pcall(function() seat:Sit(hum) end)
+            task.wait(0.25)
+        end
+
+        if TP._boatTaskId ~= taskId or not (seat and seat.Parent) then
+            TP.cleanPhysics()
+            return
+        end
+
+        local boatBV = Instance.new("BodyVelocity")
+        boatBV.Name = "ZebisBoatFloat"
+        boatBV.MaxForce = Vector3.new(1e6, 1e6, 1e6)
+        boatBV.Velocity = Vector3.zero
+        boatBV.Parent = seat
+
+        local boatNoclip = RunService.Stepped:Connect(function()
+            if TP._boatTaskId ~= taskId or not boat or not boat.Parent then return end
+            for _, part in ipairs(boat:GetDescendants()) do
+                if part:IsA("BasePart") and part.CanCollide then
+                    part.CanCollide = false
+                end
+            end
+            seat.AssemblyLinearVelocity = Vector3.zero
+            seat.AssemblyAngularVelocity = Vector3.zero
+        end)
+
+        local cruiseY = math.max(35, target.Position.Y)
+        local cruiseGoal = CFrame.new(target.Position.X, cruiseY, target.Position.Z)
+        local bSpeed = speed or TP.boatSpeed or 420
+
+        TP.loadIslandAt(target.Position)
+
+        local finished = false
+        runSmoothStepper(seat, cruiseGoal, bSpeed, 6, function()
+            finished = true
+        end, true)
+
+        while not finished and TP._boatTaskId == taskId and seat and seat.Parent do
+            task.wait(0.05)
+        end
+
+        if boatNoclip then pcall(function() boatNoclip:Disconnect() end) end
+        if boatBV and boatBV.Parent then pcall(function() boatBV:Destroy() end) end
+        TP.cleanPhysics()
+
+        if TP._boatTaskId ~= taskId then return end
+
+        -- Nhảy khỏi ghế thuyền và hạ cánh chính xác xuống điểm đích bằng Heartbeat Stepper
+        local ch2 = lp.Character
+        local hum2 = ch2 and ch2:FindFirstChildOfClass("Humanoid")
+        if hum2 and hum2.Sit then
+            hum2.Jump = true
+            task.wait(0.15)
+        end
+
+        TP.flyTo(target, TP.tweenSpeed, onDone)
+    end)
+end
+
+-- Hàm điều phối chính: tự động chọn Bay hoặc Đi thuyền theo cài đặt trên Menu
+function TP.to(target, speed, onDone, exactClose)
+    if TP.moveMode == "Đi thuyền (Boat)" then
+        return TP.boatTo(target, speed or TP.boatSpeed, onDone)
+    else
+        return TP.flyTo(target, speed or TP.tweenSpeed, onDone, exactClose)
+    end
+end
+
+TP.go = TP.to
 
 function TP.toIsland(name, speed)
     for _, i in ipairs(TP.ISLANDS) do
@@ -1587,13 +2065,21 @@ function TP.build(Core, UI, page, seaPage)
     UI.setSea(curSea)
 
     UI.section(page, "CÀI ĐẶT DI CHUYỂN")
-    UI.numberInput(page, "Tốc độ bay (Tween Speed)", "Khuyên dùng: 300 - 350 (cao quá dễ bị giật lùi)", 150, 450, 325, function(v)
+    UI.dropdown(page, "Kiểu di chuyển", "Chọn Bay trực tiếp hoặc Tự mua thuyền bay đi", { "Bay (Tween)", "Đi thuyền (Boat)" }, function(v)
+        TP.moveMode = v
+        UI.notify("Chế độ di chuyển: " .. v)
+    end)
+    UI.numberInput(page, "Tốc độ bay (Tween Speed)", "Khuyên dùng: 300 - 350 (tự điều tốc chống giật lùi)", 150, 450, 325, function(v)
         TP.tweenSpeed = v
+        speedState.cap = math.max(speedState.cap, v)
+    end)
+    UI.numberInput(page, "Tốc độ thuyền (Boat Speed)", "Dùng khi chọn kiểu Đi thuyền (150 - 650)", 150, 650, 420, function(v)
+        TP.boatSpeed = v
     end)
     UI.toggle(page, "Bypass TP (Reset dịch chuyển xa)", "Tự động đặt Spawn và Reset nếu đích đến > 2000 studs", false, function(v)
         TP.bypassEnabled = v
     end)
-    UI.button(page, "Dừng bay ngay lập tức", "Hủy Tween hiện tại và trả lại trọng lực bình thường", function()
+    UI.button(page, "Dừng di chuyển ngay lập tức", "Hủy bay / lái thuyền và trả lại trọng lực bình thường", function()
         TP.stop()
         UI.notify("Đã dừng di chuyển!")
     end)
@@ -1620,8 +2106,8 @@ function TP.build(Core, UI, page, seaPage)
     UI.dropdown(page, "Chọn đảo (" .. curSea .. ")", "Danh sách đảo trong Sea hiện tại", seaIslands, function(v)
         pickedIsland = v
     end)
-    UI.button(page, "Bay tới đảo đã chọn", "Tự động dùng cổng dịch chuyển gần nhất + Tween", function()
-        UI.notify("Đang bay tới: " .. pickedIsland)
+    UI.button(page, "Đi tới đảo đã chọn", "Tự động dùng chế độ di chuyển đã chọn ở trên", function()
+        UI.notify(("Đang tới %s (%s)"):format(pickedIsland, TP.moveMode))
         TP.toIsland(pickedIsland)
     end)
 
@@ -1639,7 +2125,7 @@ function TP.build(Core, UI, page, seaPage)
     local wpOpts = TP.waypointNames()
     if #wpOpts == 0 then wpOpts = { "-" } end
     UI.dropdown(page, "Điểm đã lưu", "Chọn điểm để dịch chuyển tới", wpOpts, function(v) wpPick = v end)
-    UI.button(page, "Bay tới điểm đã lưu", "Dịch chuyển tới tọa độ đã lưu", function()
+    UI.button(page, "Đi tới điểm đã lưu", "Di chuyển tới tọa độ đã lưu", function()
         if wpPick and wpPick ~= "-" then
             TP.toWaypoint(wpPick)
             UI.notify("Đang tới: " .. wpPick)
