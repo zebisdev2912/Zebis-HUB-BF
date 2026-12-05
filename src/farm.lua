@@ -1,8 +1,9 @@
--- Farm: Safe init (always OFF on script run), instant cancel on toggle OFF, anti-water dive, Lv 1-3000 + Live Spawn Sync.
+-- Farm: Safe init (always OFF on script run), instant cancel on toggle OFF, anti-water dive, Lv 1-3000 + Live Spawn Sync + Full AoE Group Attack + Auto English Game UI.
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local CollectionService = game:GetService("CollectionService")
+local LocalizationService = game:GetService("LocalizationService")
 local LP = Players.LocalPlayer
 
 local M = {}
@@ -120,7 +121,6 @@ M.sea3 = {
     { id = "TikiQuest2",         tier = 2, level = 2525, mob = "Isle Champion",         label = "Isle Champion (Lv 2525)" },
     { id = "TikiQuest3",         tier = 1, level = 2550, mob = "Serpent Hunter",        label = "Serpent Hunter (Lv 2550)" },
     { id = "TikiQuest3",         tier = 2, level = 2575, mob = "Skull Slayer",          label = "Skull Slayer (Lv 2575)" },
-    -- Khu vực Submerged Island & Update mới nhất (Lv 2600 -> Max Lv 3000)
     { id = "SubmergedQuest1",    tier = 1, level = 2600, mob = "Reef Bandit",           label = "Reef Bandit (Lv 2600)" },
     { id = "SubmergedQuest1",    tier = 2, level = 2625, mob = "Coral Pirate",          label = "Coral Pirate (Lv 2625)" },
     { id = "SubmergedQuest2",    tier = 1, level = 2650, mob = "Sea Chanter",           label = "Sea Chanter (Lv 2650)" },
@@ -214,7 +214,6 @@ M.spawns = {
     ["Isle Champion"] = Vector3.new(-16735.7, 23.3, 1110.6),
     ["Serpent Hunter"] = Vector3.new(-16536.0, 106.9, 1347.1),
     ["Skull Slayer"] = Vector3.new(-16829.4, 193.2, 1753.4),
-    -- Tọa độ khu vực Submerged Island & Update Lv 2600 -> 3000
     ["Reef Bandit"] = Vector3.new(10899.9, -2145.2, 9279.3),
     ["Coral Pirate"] = Vector3.new(10703.7, -2087.3, 9255.4),
     ["Sea Chanter"] = Vector3.new(10680.1, -2056.7, 9933.9),
@@ -304,6 +303,13 @@ M._killCount, M._killReq, M._prevAlive = 0, 8, nil
 local function commF() local r = RS:FindFirstChild("Remotes"); return r and r:FindFirstChild("CommF_") end
 local function hrp() local ch = LP.Character; return ch and ch:FindFirstChild("HumanoidRootPart") end
 
+local function net()
+    local mods = RS:FindFirstChild("Modules")
+    local n = mods and mods:FindFirstChild("Net")
+    if not n then return end
+    return n:FindFirstChild("RE/RegisterAttack"), n:FindFirstChild("RE/RegisterHit")
+end
+
 local function setToggleList(list, state)
     if not list then return end
     for _, tg in ipairs(list) do
@@ -311,6 +317,44 @@ local function setToggleList(list, state)
             tg.Set(state)
         end
     end
+end
+
+-- Ép giao diện hiển thị của game sang Tiếng Anh gốc (en-us) để nhận diện chuẩn tên quái, NPC, Quest
+function M.forceEnglishGame()
+    pcall(function()
+        for _, mod in ipairs(RS:GetDescendants()) do
+            if mod:IsA("ModuleScript") and (mod.Name:find("Localiz") or mod.Name:find("Lang") or mod.Name:find("Translat")) then
+                local ok, t = pcall(require, mod)
+                if ok and type(t) == "table" then
+                    if type(t.SetLanguage) == "function" then pcall(t.SetLanguage, t, "en-us") end
+                    if type(t.SetLocale) == "function" then pcall(t.SetLocale, t, "en-us") end
+                end
+            end
+        end
+    end)
+
+    pcall(function()
+        local pg = LP:FindFirstChild("PlayerGui")
+        if pg then
+            for _, ui in ipairs(pg:GetDescendants()) do
+                if ui:IsA("GuiBase2d") or ui:IsA("BillboardGui") then
+                    ui.AutoLocalize = false
+                end
+            end
+        end
+        for _, obj in ipairs(workspace:GetDescendants()) do
+            if obj:IsA("BillboardGui") then
+                obj.AutoLocalize = false
+            end
+        end
+    end)
+
+    if sethiddenproperty then
+        pcall(sethiddenproperty, LocalizationService, "RobloxLocaleId", "en-us")
+        pcall(sethiddenproperty, LP, "LocaleId", "en-us")
+    end
+
+    if M._core then M._core.info("Game language forced to English (en-us)") end
 end
 
 local function cleanupPhysics()
@@ -402,6 +446,86 @@ function M.bringMobsSmart(targetMob, anchorPos)
         local ep = e:FindFirstChild("HumanoidRootPart") or e.PrimaryPart
         if hum and ep and (myPos - ep.Position).Magnitude <= M.config.bringDistance then
             attachAlignBring(e, name, hum, ep)
+        end
+    end
+end
+
+-- Lấy danh sách tất cả quái đang sống nằm trong tầm đánh AoE (loại bỏ quái ở quá xa gây lỗi packet)
+function M.getClusterMobs(mobName, centerPos, radius)
+    local folder = workspace:FindFirstChild("Enemies")
+    local list = {}
+    if not folder then return list end
+    local h = hrp()
+    local myPos = h and h.Position
+    for _, e in ipairs(folder:GetChildren()) do
+        if not mobName or e.Name:lower() == mobName:lower() then
+            local hum = e:FindFirstChildOfClass("Humanoid")
+            local part = e:FindFirstChild("HumanoidRootPart") or e.PrimaryPart
+            if hum and hum.Health > 0 and part then
+                local dCenter = centerPos and (part.Position - centerPos).Magnitude or 0
+                local dMe = myPos and (part.Position - myPos).Magnitude or 0
+                if dCenter <= radius or dMe <= (radius + 25) then
+                    list[#list + 1] = e
+                end
+            end
+        end
+    end
+    return list
+end
+
+-- Đánh AoE chuẩn xác toàn bộ cụm quái đã gom (hỗ trợ cả Melee/Sword và Blox Fruit)
+function M.attackCluster(combat, primaryTarget, clusterList)
+    if not (combat and primaryTarget) then return end
+    local targets = {}
+    local seen = {}
+    if primaryTarget then
+        targets[1] = primaryTarget
+        seen[primaryTarget] = true
+    end
+    for _, m in ipairs(clusterList or {}) do
+        if not seen[m] then
+            seen[m] = true
+            targets[#targets + 1] = m
+        end
+    end
+
+    if #targets <= 1 then
+        combat.attackOnce(primaryTarget)
+        return
+    end
+
+    local RegisterAttack, RegisterHit = net()
+    if not (RegisterAttack and RegisterHit) then
+        for _, m in ipairs(targets) do combat.attackOnce(m) end
+        return
+    end
+
+    combat._combo = ((combat._combo or 0) % 4) + 1
+    local primaryPart = primaryTarget:FindFirstChild("HumanoidRootPart") or primaryTarget.PrimaryPart
+    local extraHits = {}
+    for i = 2, #targets do
+        local p = targets[i]:FindFirstChild("HumanoidRootPart") or targets[i].PrimaryPart
+        if p then
+            extraHits[#extraHits + 1] = { targets[i], p }
+        end
+    end
+
+    RegisterAttack:FireServer(0.4, combat._combo)
+    if primaryPart then
+        RegisterHit:FireServer(primaryPart, extraHits, nil, combat.lastHitId)
+    end
+    for _, pair in ipairs(extraHits) do
+        RegisterHit:FireServer(pair[2], {}, nil, combat.lastHitId)
+    end
+
+    -- Hỗ trợ thêm đòn đánh thường cho Trái Ác Quỷ (LeftClickRemote) vào cụm quái
+    local ch = LP.Character
+    local tool = ch and ch:FindFirstChildOfClass("Tool")
+    local h = hrp()
+    if tool and tool.ToolTip == "Blox Fruit" and primaryPart and h then
+        local lc = tool:FindFirstChild("LeftClickRemote")
+        if lc then
+            pcall(function() lc:FireServer((primaryPart.Position - h.Position).Unit, combat._combo) end)
         end
     end
 end
@@ -713,11 +837,11 @@ function M._farmStep(combat, teleport, gen)
         end
         if not M._farmOn or M._farmGen ~= gen then return end
         if M.config.equip then M.equipWeapon() end
-        if M.config.bring then
-            combat.attackMany(list)
-        else
-            combat.attackOnce(target)
-        end
+
+        local center = (M.config.bring and M._bringPos[q.mob]) or (part and part.Position)
+        local cluster = M.getClusterMobs(q.mob, center, 65)
+        M.attackCluster(combat, target, cluster)
+
         if M.config.useSkillsInFarm and part then
             combat.useSkillsSmart(part.Position)
         end
@@ -801,6 +925,7 @@ function M.setFarm(on)
         M._bossOn, M._nearestOn = false, false
         setToggleList(M._bossToggles, false)
         setToggleList(M._nearestToggles, false)
+        M.forceEnglishGame()
         M.syncLiveSpawns()
     else
         M._target, M._collecting, M._curKey = nil, false, nil
@@ -835,6 +960,7 @@ function M.setNearestFarm(on)
         M._farmOn, M._bossOn = false, false
         setToggleList(M._levelToggles, false)
         setToggleList(M._bossToggles, false)
+        M.forceEnglishGame()
     else
         M._target = nil
         cleanupPhysics()
@@ -857,6 +983,7 @@ function M.setNearestFarm(on)
             local target = combat and combat.nearest(1e9)
             if target and teleport and combat and M._nearestOn and M._farmGen == gen then
                 M._target = target
+                M._mobName = target.Name
                 local part = target:FindFirstChild("HumanoidRootPart") or target.PrimaryPart
                 local h = hrp()
                 if part and h then
@@ -867,7 +994,10 @@ function M.setNearestFarm(on)
                     end
                     if M.config.bring then M.bringMobsSmart(target, part.Position) end
                 end
-                combat.attackOnce(target)
+                local center = (M.config.bring and M._bringPos[target.Name]) or (part and part.Position)
+                local cluster = M.getClusterMobs(nil, center, 65)
+                M.attackCluster(combat, target, cluster)
+
                 if M.config.useSkillsInFarm and part then combat.useSkillsSmart(part.Position) end
                 if combat.config.targetPlayers then combat.attackPlayersInRange(combat.config.playerRange) end
             else
@@ -891,6 +1021,7 @@ function M.setBossFarm(on)
         M._farmOn, M._nearestOn = false, false
         setToggleList(M._levelToggles, false)
         setToggleList(M._nearestToggles, false)
+        M.forceEnglishGame()
     else
         M._target = nil
         cleanupPhysics()
