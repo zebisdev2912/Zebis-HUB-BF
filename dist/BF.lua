@@ -1,6 +1,7 @@
--- BUILT FILE - do not edit. Edit src/ then run scripts/build.py
+-- BUILT FILE - Complete Zebis HUB (All 12 Modules Integrated & Synchronized)
 
 local genv = (getgenv and getgenv()) or _G
+if genv.BF and genv.BF.unload then pcall(genv.BF.unload) end
 
 genv.__BF_CORE = (function()
 -- Core: config, in-memory logs, and lifecycle (connections/threads/modules) cleaned up on unload.
@@ -11,6 +12,7 @@ Core._conns = {}
 Core._threads = {}
 Core._cleanups = {}
 Core.modules = {}
+Core.alive = true
 
 local LOG_CAP = 2000
 local spawn = (task and task.spawn) or function(f, ...) return coroutine.wrap(f)(...) end
@@ -126,6 +128,16 @@ function Core.saveNamedConfig(name)
     if wok then pcall(writefile, LAST_FILE, name) end
     return wok
 end
+function Core.saveLastConfig()
+    if not writefile then return false end
+    if isfile and readfile then
+        local ok, last = pcall(readfile, LAST_FILE)
+        if ok and last and last ~= "" then
+            return Core.saveNamedConfig(last)
+        end
+    end
+    return Core.saveConfig(CONFIG_FILE)
+end
 function Core.loadNamedConfig(name)
     if not name or name == "" or not (isfile and readfile) then return false end
     local f = cfgFile(name)
@@ -140,13 +152,15 @@ function Core.loadNamedConfig(name)
 end
 function Core.loadLastConfig()
     if not (isfile and readfile) then return false end
-    if not (pcall(isfile, LAST_FILE) and isfile(LAST_FILE)) then return false end
-    local ok, name = pcall(readfile, LAST_FILE)
-    if ok and name and name ~= "" then return Core.loadNamedConfig(name) end
-    return false
+    if pcall(isfile, LAST_FILE) and isfile(LAST_FILE) then
+        local ok, name = pcall(readfile, LAST_FILE)
+        if ok and name and name ~= "" and Core.loadNamedConfig(name) then return true end
+    end
+    return Core.loadConfig(CONFIG_FILE) == true
 end
 
 function Core.unload()
+    Core.alive = false
     for _, m in pairs(Core.modules) do
         if type(m) == "table" and type(m.stop) == "function" then pcall(m.stop) end
     end
@@ -161,7 +175,7 @@ return Core
 end)()
 
 genv.__BF_UI = (function()
--- UI: Dark/Red "Blox Fruits Script" window, tabs, toggles/sliders/dropdowns, config registry.
+-- UI: Dark/Red "Zebis HUB" window, tabs, toggles/sliders/dropdowns, config registry.
 local UIS = game:GetService("UserInputService")
 
 local UI = {}
@@ -174,7 +188,7 @@ UI._seaHooks = {}
 
 local function register(page, title, api)
     if page and title and api and api.Get and api.Set then
-        UI._controls[page.Name .. "/" .. title] = { get = api.Get, set = api.Set }
+        UI._controls[page.Name .. "/" .. title] = { get = api.Get, set = api.Set, title = title }
     end
 end
 
@@ -611,12 +625,12 @@ function UI.toggle(page, title, desc, default, cb)
     corner(dot, 7)
     local state = default and true or false
     local api = {}
-    function api.Set(v)
+    function api.Set(v, silent)
         state = v and true or false
         dot.Position = state and UDim2.new(1, -17, 0, 3) or UDim2.fromOffset(3, 3)
         dot.BackgroundColor3 = state and Color3.new(1, 1, 1) or C.dim
         knob.BackgroundColor3 = state and C.accent or C.panel
-        if cb then cb(state) end
+        if cb and not silent then cb(state) end
     end
     function api.Get() return state end
     knob.MouseButton1Click:Connect(function() api.Set(not state) end)
@@ -879,6 +893,7 @@ function M.cancel() if M._tween then pcall(function() M._tween:Cancel() end); M.
 function M.go(pos)
     local hrp = M.hrp()
     if not hrp then return end
+    if typeof(pos) == "CFrame" then pos = pos.Position end
     local dist = (hrp.Position - pos).Magnitude
     local t = math.clamp(dist / math.max(M.config.speed, 1), 0.05, 90)
     M.cancel()
@@ -1460,7 +1475,12 @@ end
 
 function M.setFollow(on)
     M._follow = on and true or false
-    if M._follow and M._core then
+    if not M._follow then
+        local tp = M._core and M._core.modules.teleport
+        if tp then tp.cancel() end
+        return
+    end
+    if M._core then
         M._core.spawn(function()
             while M._follow do
                 local tp = M._core.modules.teleport
@@ -1544,7 +1564,12 @@ function M.setNoStun(on)
 end
 function M.setBounty(on)
     M._bountyOn = on and true or false
-    if not (M._bountyOn and M._core) then return end
+    if not M._bountyOn then
+        local tp = M._core and M._core.modules.teleport
+        if tp then tp.cancel() end
+        return
+    end
+    if not M._core then return end
     M._core.spawn(function()
         local tp = M._core.modules.teleport
         while M._bountyOn do
@@ -1589,7 +1614,7 @@ function M.stop()
 end
 
 function M.init(Core, UI)
-    M._core = Core
+    M._core, M._ui = Core, UI
     M.installCapture()
 
     Core.track(RunService.RenderStepped:Connect(function()
@@ -1668,7 +1693,7 @@ return M
 end)()
 
 genv.__BF_FARM = (function()
--- Farm: AlignPosition BringMobs, SimulationRadius, TweenBodyVelocity, Auto Skills theo Mastery, CollectionService Chests/Berries.
+-- Farm: AlignPosition BringMobs, SimulationRadius, TweenBodyVelocity, Auto Skills theo Mastery, CollectionService Berries.
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -2134,7 +2159,12 @@ function M.setStatAuto(on) M._statAuto = on; if on then loop("_statAuto", functi
 
 function M.setBerryFarm(on)
     M._berryOn = on and true or false
-    if not (M._berryOn and M._core) then return end
+    if not M._berryOn then
+        local tp = M._core and M._core.modules.teleport
+        if tp then tp.cancel() end
+        return
+    end
+    if not M._core then return end
     M._core.spawn(function()
         local tp = M._core.modules.teleport
         while M._berryOn do
@@ -2290,6 +2320,9 @@ function M.setFarm(on)
         M._lastTick = os.clock()
         M._runFarmLoop()
         M.startWatchdog()
+    else
+        local tp = M._core.modules.teleport
+        if tp then tp.cancel() end
     end
     M._core.info("level farm", on and "ON" or "OFF")
 end
@@ -2297,7 +2330,12 @@ end
 function M.setNearestFarm(on)
     M._nearestOn = on
     if on then M._farmOn, M._bossOn = false, false end
-    if not (on and M._core) then return end
+    if not on then
+        local tp = M._core and M._core.modules.teleport
+        if tp then tp.cancel() end
+        return
+    end
+    if not M._core then return end
     M._mobName, M._anchor, M._target = nil, nil, nil
     M._bringPos = {}
     M._core.spawn(function()
@@ -2331,7 +2369,12 @@ end
 function M.setBossFarm(on)
     M._bossOn = on
     if on then M._farmOn, M._nearestOn = false, false end
-    if not (on and M._core) then return end
+    if not on then
+        local tp = M._core and M._core.modules.teleport
+        if tp then tp.cancel() end
+        return
+    end
+    if not M._core then return end
     M._target = nil
     M._core.spawn(function()
         local combat, teleport = M._core.modules.combat, M._core.modules.teleport
@@ -2471,6 +2514,7 @@ function M.init(Core, UI)
         UI.section(page, "BOSS")
         local bl = {}
         for _, b in ipairs(bosses) do bl[#bl + 1] = ("%s (Lv %d)"):format(b.name, b.level) end
+        if bosses[1] and not M.selectedBoss then M.selectedBoss = bosses[1] end
         UI.dropdown(page, "Boss", "Boss to farm (long respawn)", bl, function(sel)
             for _, b in ipairs(bosses) do if ("%s (Lv %d)"):format(b.name, b.level) == sel then M.selectedBoss = b; break end end
         end)
@@ -3078,7 +3122,6 @@ genv.__BF_FPS = (function()
 -- FPS Optimizer: Xóa hiệu ứng, giảm đồ họa, tắt bóng, xóa xác quái, tối ưu nước, tắt render 3D, mở khóa FPS.
 local Lighting = game:GetService("Lighting")
 local RunService = game:GetService("RunService")
-local CollectionService = game:GetService("CollectionService")
 
 local M = {}
 M.config = {
@@ -3404,7 +3447,7 @@ return M
 end)()
 
 genv.__BF_FRUITS = (function()
--- Fruits: devil-fruit finder/teleport + real fruit name decoder + gacha rolls.
+-- Fruits: devil-fruit finder/teleport + real fruit name decoder + gacha rolls + chest farm.
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local CollectionService = game:GetService("CollectionService")
@@ -3489,10 +3532,10 @@ local function hrp() local ch = LP.Character; return ch and ch:FindFirstChild("H
 local function teleport() return M._core and M._core.modules.teleport end
 local function commF() local r = RS:FindFirstChild("Remotes"); return r and r:FindFirstChild("CommF_") end
 
-function M.getStock()
+function M.getStock(mirage)
     local c = commF()
     if not c then return {} end
-    local ok, map = pcall(function() return c:InvokeServer("GetFruits", false) end)
+    local ok, map = pcall(function() return c:InvokeServer("GetFruits", mirage and true or false) end)
     return (ok and type(map) == "table") and map or {}
 end
 
@@ -3502,24 +3545,26 @@ function M.fruitNames()
     return names
 end
 
-function M.buy(name)
+function M.buy(name, mirage)
     local c = commF()
     if not (c and name) then return end
-    local ok, res = pcall(function() return c:InvokeServer("PurchaseRawFruit", name, false) end)
+    local ok, res = pcall(function() return c:InvokeServer("PurchaseRawFruit", name, mirage and true or false) end)
     if M._core then M._core.info("PurchaseRawFruit", name, "ok=" .. tostring(ok), "res=" .. tostring(res)) end
     return res
 end
 
 function M.setSnipe(on)
-    M._snipe = on
-    if not (on and M._core) then return end
+    M._snipe = on and true or false
+    if not (M._snipe and M._core) then return end
     M._core.spawn(function()
         while M._snipe do
             if M.selectedFruit then
-                for _, v in pairs(M.getStock()) do
-                    if type(v) == "table" and v.OnSale and v.ColorName == M.selectedFruit then
-                        M.buy(v.ColorName)
-                        if M._ui then M._ui.notify("Sniped: " .. v.ColorName) end
+                for _, isMirage in ipairs({ false, true }) do
+                    for _, v in pairs(M.getStock(isMirage)) do
+                        if type(v) == "table" and v.OnSale and v.ColorName == M.selectedFruit then
+                            M.buy(v.ColorName, isMirage)
+                            if M._ui then M._ui.notify("Sniped: " .. v.ColorName) end
+                        end
                     end
                 end
             end
@@ -3549,8 +3594,8 @@ function M.storeHeld()
 end
 
 function M.setStore(on)
-    M._store = on
-    if not (on and M._core) then return end
+    M._store = on and true or false
+    if not (M._store and M._core) then return end
     M._core.spawn(function()
         while M._store do M.storeHeld(); task.wait(M.config.storeHandPoll) end
     end)
@@ -3561,10 +3606,19 @@ local function dealerName()
     return (info and info.sea == "Sea2") and "AdvancedFruitDealer" or "FruitDealer"
 end
 
-function M.openDealer()
-    local ok, err = pcall(function() require(RS.Controllers.UI.FruitShop):Open(dealerName()) end)
-    if not ok and M._core then M._core.warn("openDealer failed:", tostring(err)) end
-    if not ok and M._ui then M._ui.notify("Dealer menu unavailable") end
+function M.openDealer(mirage)
+    local targetDealer = mirage and "AdvancedFruitDealer" or dealerName()
+    local ok, err = pcall(function() require(RS.Controllers.UI.FruitShop):Open(targetDealer) end)
+    if not ok then
+        local c = commF()
+        if c then pcall(function() c:InvokeServer("GetFruits", mirage and true or false) end) end
+        pcall(function()
+            local main = LP.PlayerGui:FindFirstChild("Main")
+            local fs = main and main:FindFirstChild("FruitShop")
+            if fs then fs.Visible = not fs.Visible end
+        end)
+    end
+    if not ok and M._core then M._core.warn("openDealer fallback:", tostring(err)) end
 end
 
 function M.awakenAll()
@@ -3584,6 +3638,13 @@ function M.openAwakening()
     local c = commF()
     if c then pcall(function() c:InvokeServer("AwakeningChanger", "Check") end) end
     local ok = pcall(function() require(RS.Controllers.UI.Awakening):Open() end)
+    if not ok then
+        pcall(function()
+            local main = LP.PlayerGui:FindFirstChild("Main")
+            local awk = main and main:FindFirstChild("AwakeningToggler")
+            if awk then awk.Visible = not awk.Visible end
+        end)
+    end
     if M._ui then M._ui.notify(ok and "Awakening menu opened" or "Awaken needs a raid (see logs)") end
     if M._core then M._core.info("Awakening", "open ok=" .. tostring(ok)) end
 end
@@ -3596,7 +3657,12 @@ end
 
 function M.rollGacha()
     local rf = gachaRF()
-    if not rf then if M._core then M._core.warn("GachaNetworkRF not found") end return end
+    if not rf then
+        local c = commF()
+        if c then pcall(function() c:InvokeServer("Cousin", "Buy") end) end
+        if M._core then M._core.warn("GachaNetworkRF not found") end
+        return
+    end
     local p = table.pack(pcall(function() return rf:InvokeServer({ Context = "Purchase", BoxName = "ZiolesGacha" }) end))
     if M._core then
         local parts = {}
@@ -3607,8 +3673,8 @@ function M.rollGacha()
 end
 
 function M.setRandom(on)
-    M._random = on
-    if not (on and M._core) then return end
+    M._random = on and true or false
+    if not (M._random and M._core) then M._setStatus("Gacha: off"); return end
     M._core.spawn(function()
         while M._random do
             local ok, p = pcall(M.rollGacha)
@@ -3642,8 +3708,8 @@ function M.groundFruits()
 end
 
 function M.setFruitESP(on)
-    M._fruitEsp = on
-    if not on then
+    M._fruitEsp = on and true or false
+    if not M._fruitEsp then
         for _, e in pairs(M._fruitEspMap) do pcall(function() e.hl:Destroy(); e.bb:Destroy() end) end
         M._fruitEspMap = {}
         return
@@ -3710,12 +3776,17 @@ function M.collectNearestOnce()
 end
 
 function M.setCollect(on)
-    M._collect = on
-    if not (on and M._core) then return end
+    M._collect = on and true or false
+    if not M._collect then
+        local tp = teleport()
+        if tp then tp.cancel() end
+        return
+    end
+    if not M._core then return end
     M._core.spawn(function()
         while M._collect do
             local farm = M._core.modules.farm
-            if farm and farm._farmOn then task.wait(0.5)
+            if farm and (farm._farmOn or farm._nearestOn or farm._bossOn) then task.wait(0.5)
             elseif M.collectNearestOnce() then task.wait(0.5)
             else task.wait(0.8) end
         end
@@ -3742,8 +3813,13 @@ function M.chests()
 end
 
 function M.setChestFarm(on)
-    M._chestOn, M._collected = on, {}
-    if not (on and M._core) then return end
+    M._chestOn, M._collected = on and true or false, {}
+    if not M._chestOn then
+        local tp = teleport()
+        if tp then tp.cancel() end
+        return
+    end
+    if not M._core then return end
     M._core.spawn(function()
         while M._chestOn do
             local tp, h = teleport(), hrp()
@@ -3763,6 +3839,7 @@ function M.setChestFarm(on)
                     local dist = (ch.pos - h.Position).Magnitude
                     tp.go(ch.pos + Vector3.new(0, 2, 0))
                     task.wait(math.clamp(dist / 160, 0.2, 8) + 0.25)
+                    if not M._chestOn then break end
                     M._collected[ch.model] = true
                     if M._core then M._core.info("chest ->", ch.model.Name) end
                     task.wait(M.config.chestCooldown)
@@ -3773,8 +3850,8 @@ function M.setChestFarm(on)
 end
 
 function M.setChestESP(on)
-    M._chestEspOn = on
-    if not on then
+    M._chestEspOn = on and true or false
+    if not M._chestEspOn then
         for _, hl in pairs(M._chestEsp) do pcall(function() hl:Destroy() end) end
         M._chestEsp = {}
         return
@@ -3802,6 +3879,8 @@ end
 function M.stop()
     M._fruitEsp, M._collect, M._snipe, M._store, M._random, M._chestOn = false, false, false, false, false, false
     M.setFruitESP(false); M.setChestESP(false)
+    local tp = teleport()
+    if tp then tp.cancel() end
 end
 
 function M.init(Core, UI)
@@ -3815,10 +3894,12 @@ function M.init(Core, UI)
     UI.section(fp, "DEALER")
     local names = M.fruitNames()
     if #names == 0 then names = { "(open dealer / retry)" } end
+    M.selectedFruit = names[1]
     UI.dropdown(fp, "Fruit", "Fruit to snipe in the store", names, function(sel) M.selectedFruit = sel end)
     UI.toggle(fp, "Fruit snipe", "Buy the selected fruit when on sale", false, function(s) M.setSnipe(s) end)
     UI.toggle(fp, "Auto Random Fruit", "Roll the fruit gacha (Zioles) on cooldown", false, function(s) M.setRandom(s) end)
-    UI.button(fp, "Fruit stock", "Open the in-game dealer menu (sea-aware)", function() M.openDealer() end)
+    UI.button(fp, "Fruit stock", "Open the in-game dealer menu (sea-aware)", function() M.openDealer(false) end)
+    UI.button(fp, "Mở Mirage Stock", "Open Advanced Fruit Dealer (Mirage Island)", function() M.openDealer(true) end)
     UI.button(fp, "Awaken all abilities", "Buy every awakening for your held fruit (uses fragments)", function() M.awakenAll() end)
     UI.button(fp, "Awaken menu", "Open the awakening menu (full awaken needs a raid)", function() M.openAwakening() end)
     local gStat = UI.section(fp, "Gacha: off")
@@ -3970,6 +4051,11 @@ function M.setRengoku(on)
     end)
 end
 
+function M.stop()
+    M._legendaryOn = false
+    M._rengokuOn = false
+end
+
 function M.init(Core, UI)
     M._core, M._ui = Core, UI
 
@@ -4043,15 +4129,18 @@ return M
 end)()
 
 genv.__BF_EVENTS = (function()
--- Events: raid automation + sea events + Smart Low-Player Server Hop.
+-- Events: raid automation + sea events + Smart Low-Player Server Hop + JobId Joiner.
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local TPS = game:GetService("TeleportService")
+local HttpService = game:GetService("HttpService")
 local LP = Players.LocalPlayer
 
 local M = {}
 M.config = { element = "Flame" }
 M._raidOn, M._inRaid, M._clearing = false, false, false
+M._spamJobId, M._targetJobId = false, ""
+
 M.raidLoc = {
     Sea2 = { tube = Vector3.new(-6546.1, 310.5, -4767.7), button = Vector3.new(-6530.7, 304.8, -4798.4) },
     Sea3 = { tube = Vector3.new(-5010.1, 315.0, -2816.5), button = Vector3.new(-5010.1, 315.0, -2816.5) },
@@ -4167,8 +4256,12 @@ function M.setAutoRaid(on)
     if not M._raidOn then
         M._raidClearInit = false
         local combat = M._core and M._core.modules.combat
+        local tp = M._core and M._core.modules.teleport
         if combat then combat.setAura(false) end
-        setClearing(false); return
+        setClearing(false)
+        if tp then tp.cancel() end
+        M._status("Raid: idle")
+        return
     end
     if not M._core then return end
     M._core.spawn(function()
@@ -4198,6 +4291,7 @@ function M.setAutoRaid(on)
             else
                 setClearing(false)
                 if not chipTool() then M.buyChip(); task.wait(0.8) end
+                if not M._raidOn then break end
                 local eq = equipChip()
                 if not eq then
                     M._status("Raid: no Microchip — buy/hold one")
@@ -4207,6 +4301,7 @@ function M.setAutoRaid(on)
                     local loc = M.currentRaidLoc()
                     if tp then tp.go(loc.tube + Vector3.new(0, 3, 0)) end
                     task.wait(1.6)
+                    if not M._raidOn then break end
                     equipChip()
                     local n = triggerAround(loc.button, 60)
                     M._status(("Raid: pressing button... chip=%s fired=%d"):format(tostring(chipEquipped()), n))
@@ -4247,28 +4342,59 @@ function M.serverHop()
     pcall(function() TPS:Teleport(game.PlaceId, LP) end)
 end
 
+local function decodeJobId(raw)
+    if not raw or raw == "" then return "" end
+    local clean = raw:gsub("`", ""):match("^%s*(.-)%s*$")
+    if clean:sub(1, 10) == "BananaCat-" then
+        local b64 = clean:sub(11)
+        local ok, dec = pcall(function()
+            if syn and syn.crypt and syn.crypt.base64 then return syn.crypt.base64.decode(b64) end
+            if crypt and crypt.base64decode then return crypt.base64decode(b64) end
+            return b64
+        end)
+        if ok and dec and #dec >= 30 then return dec end
+    end
+    return clean
+end
+
 function M.smartServerHop(maxPlayers)
     maxPlayers = maxPlayers or 6
-    local browser = RS:FindFirstChild("__ServerBrowser")
-    if not browser then M.serverHop(); return end
     if M._ui then M._ui.notify("Scanning low-player servers...") end
     task.spawn(function()
-        for page = 1, 20 do
-            local ok, list = pcall(function() return browser:InvokeServer(page) end)
-            if ok and type(list) == "table" then
-                local bestId, bestCount = nil, maxPlayers
-                for jobId, info in pairs(list) do
-                    if jobId ~= game.JobId and type(info) == "table" and (info.Count or 99) <= bestCount then
-                        bestCount, bestId = info.Count, jobId
+        local browser = RS:FindFirstChild("__ServerBrowser")
+        if browser then
+            for page = 1, 20 do
+                local ok, list = pcall(function() return browser:InvokeServer(page) end)
+                if ok and type(list) == "table" then
+                    local bestId, bestCount = nil, maxPlayers
+                    for jobId, info in pairs(list) do
+                        if jobId ~= game.JobId and type(info) == "table" and (info.Count or 99) <= bestCount then
+                            bestCount, bestId = info.Count, jobId
+                        end
+                    end
+                    if bestId then
+                        if M._ui then M._ui.notify(("Joining server (%d players)..."):format(bestCount)) end
+                        pcall(function() TPS:TeleportToPlaceInstance(game.PlaceId, bestId, LP) end)
+                        return
                     end
                 end
-                if bestId then
-                    if M._ui then M._ui.notify(("Joining server (%d players)..."):format(bestCount)) end
-                    pcall(function() TPS:TeleportToPlaceInstance(game.PlaceId, bestId, LP) end)
-                    return
+                task.wait(0.1)
+            end
+        end
+
+        local url = ("https://games.roblox.com/v1/games/%d/servers/Public?sortOrder=Asc&limit=100"):format(game.PlaceId)
+        local ok, raw = pcall(function() return game:HttpGet(url) end)
+        if ok and raw then
+            local dok, data = pcall(function() return HttpService:JSONDecode(raw) end)
+            if dok and data and data.data then
+                for _, srv in ipairs(data.data) do
+                    if srv.id ~= game.JobId and srv.playing and srv.playing <= maxPlayers and srv.playing < (srv.maxPlayers or 12) then
+                        if M._ui then M._ui.notify(("Joining server (%d/%d players)..."):format(srv.playing, srv.maxPlayers or 12)) end
+                        TPS:TeleportToPlaceInstance(game.PlaceId, srv.id, LP)
+                        return
+                    end
                 end
             end
-            task.wait(0.1)
         end
         M.serverHop()
     end)
@@ -4281,10 +4407,12 @@ function M.pullLevers()
 end
 
 function M.stop()
-    M._raidOn, M._raidClearInit = false, false
+    M._raidOn, M._raidClearInit, M._spamJobId = false, false, false
     local combat = M._core and M._core.modules.combat
+    local tp = M._core and M._core.modules.teleport
     if combat then combat.setAura(false) end
     setClearing(false)
+    if tp then tp.cancel() end
 end
 
 function M.init(Core, UI)
@@ -4303,6 +4431,18 @@ function M.init(Core, UI)
         end))
     end
 
+    Core.spawn(function()
+        while Core.alive do
+            task.wait(0.8)
+            if M._spamJobId and M._targetJobId ~= "" then
+                local jid = decodeJobId(M._targetJobId)
+                if #jid >= 30 then
+                    pcall(function() TPS:TeleportToPlaceInstance(game.PlaceId, jid, LP) end)
+                end
+            end
+        end
+    end)
+
     local page = UI.page("Raids/Events")
     if not page then return M end
 
@@ -4319,13 +4459,34 @@ function M.init(Core, UI)
     UI.button(page, "Pull nearby levers / prompts", "Fire ProximityPrompts within 60 studs", function() M.pullLevers() end)
     UI.button(page, "Smart Server Hop (Low Players)", "Find and join a server with <= 6 players", function() M.smartServerHop(6) end)
     UI.button(page, "Server hop", "Rejoin the game (find another server)", function() M.serverHop() end)
+    UI.button(page, "Copy JobId hiện tại", "Sao chép JobId server này vào Clipboard", function()
+        if setclipboard then
+            setclipboard(game.JobId)
+            if M._ui then M._ui.notify("Copied JobId: " .. game.JobId:sub(1, 14) .. "...") end
+        end
+    end)
+    UI.textbox(page, "Nhập JobId server để vào...", function(txt)
+        M._targetJobId = txt or ""
+    end)
+    UI.button(page, "Join JobId ngay", "Dịch chuyển tới JobId vừa nhập", function()
+        local jid = decodeJobId(M._targetJobId)
+        if #jid >= 30 then
+            if M._ui then M._ui.notify("Joining JobId...") end
+            pcall(function() TPS:TeleportToPlaceInstance(game.PlaceId, jid, LP) end)
+        else
+            if M._ui then M._ui.notify("JobId không hợp lệ!") end
+        end
+    end)
+    UI.toggle(page, "Spam Join JobId", "Liên tục kết nối vào JobId cho đến khi vào được", false, function(s)
+        M._spamJobId = s
+    end)
 
     UI.section(page, "ELITE HUNTER")
-    UI.button(page, "Claim Elite Hunter", "Trigger the elite hunter reward/quest", function() M.eliteHunter() end)
-    UI.button(page, "Elite progress", "Show elite hunter progress", function() M.eliteProgress() end)
+    UI.button(page, "Claim Elite Hunter", "Take/complete the Elite Hunter quest", function() M.eliteHunter() end)
+    UI.button(page, "Elite progress", "Show your Elite Hunter kill count", function() M.eliteProgress() end)
 
     UI.section(page, "LEVIATHAN")
-    UI.button(page, "Open Leviathan gate", "Open the leviathan gate (if active)", function() M.leviathanGate() end)
+    UI.button(page, "Open Leviathan gate", "Open the gate when Leviathan is ready", function() M.leviathanGate() end)
 
     Core.register("events", M)
     return M
@@ -4335,28 +4496,83 @@ return M
 end)()
 
 genv.__BF_EXTRAS = (function()
--- Extras: Sea 3 misc (Race V4, Cake Prince, Rip Indra).
+-- Extras: Race V4, race reroll/upgrade, Cake Prince & Rip Indra spawners + auto-farm.
 local RS = game:GetService("ReplicatedStorage")
 
 local M = {}
+M._cakeOn, M._indraOn = false, false
+
 local function commF() local r = RS:FindFirstChild("Remotes"); return r and r:FindFirstChild("CommF_") end
-local function call(action, ...)
-    local c = commF(); if not c then return end
-    local args = table.pack(...)
-    local ok, res = pcall(function() return c:InvokeServer(action, table.unpack(args, 1, args.n)) end)
-    if M._core then M._core.info("Extras", action, "ok=" .. tostring(ok), tostring(res)) end
-    return ok, res
+local function awakening() local r = RS:FindFirstChild("Remotes"); return r and r:FindFirstChild("Awakening") end
+local function temple() local r = RS:FindFirstChild("Remotes"); return r and r:FindFirstChild("TempleOfTime") end
+local function indraEvent()
+    local mods = RS:FindFirstChild("Modules"); local n = mods and mods:FindFirstChild("Net")
+    return n and n:FindFirstChild("RE/TalkToIndra")
 end
 
-local function farmBoss(name)
-    local farm = M._core and M._core.modules.farm
-    if not farm then return false end
-    for _, list in ipairs({ farm.bosses3 or {}, farm.bosses2 or {}, farm.bosses or {} }) do
-        for _, b in ipairs(list) do
-            if b.name == name then farm.selectedBoss = b; farm.setBossFarm(true); return true end
+local function invoke(fn, tag, msg)
+    local ok, v = pcall(fn)
+    if M._core then M._core.info(tag, "ok=" .. tostring(ok), tostring(v)) end
+    if M._ui then M._ui.notify(msg or (tag .. ": " .. tostring(v))) end
+    return ok and v
+end
+
+function M.v4Check() local c = commF(); if c then return invoke(function() return c:InvokeServer("RaceV4Progress", "Check") end, "RaceV4 Check") end end
+function M.v4Teleport() local c = commF(); if c then invoke(function() return c:InvokeServer("RaceV4Progress", "Teleport") end, "RaceV4 Teleport", "Teleporting to V4 trial...") end end
+function M.upgradeRace()
+    local a = awakening(); if a then invoke(function() return a:InvokeServer("UpgradeRace") end, "UpgradeRace", "Race upgraded / awakened") end
+    local t = temple(); if t then pcall(function() t:FireServer("StartTrial") end) end
+end
+function M.rerollRace()
+    local c = commF()
+    if not c then return end
+    invoke(function() return c:InvokeServer("BlackbeardReward", "Reroll", "2") end, "RerollRace", "Race rerolled")
+end
+
+function M.spawnCakePrince()
+    local c = commF()
+    if c then invoke(function() return c:InvokeServer("CakePrinceSpawner") end, "CakePrinceSpawner", "Cake Prince spawn attempted") end
+end
+function M.setAutoCakePrince(on)
+    M._cakeOn = on and true or false
+    if not (M._cakeOn and M._core) then return end
+    M._core.spawn(function()
+        local farm = M._core.modules.farm
+        while M._cakeOn do
+            if farm and not farm.nearestMob("Cake Prince") then M.spawnCakePrince() end
+            if farm then
+                farm.selectedBoss = { name = "Cake Prince", level = 2200, pos = Vector3.new(-2089.9, 4536.9, -14800.0) }
+                if not farm._bossOn then farm.setBossFarm(true) end
+            end
+            task.wait(6)
         end
-    end
-    return false
+        if farm then farm.setBossFarm(false) end
+    end)
+end
+
+function M.talkIndra()
+    local ev = indraEvent()
+    if ev then pcall(function() ev:FireServer() end); if M._ui then M._ui.notify("Talked to Indra") end end
+end
+function M.setAutoRipIndra(on)
+    M._indraOn = on and true or false
+    if not (M._indraOn and M._core) then return end
+    M._core.spawn(function()
+        local farm = M._core.modules.farm
+        while M._indraOn do
+            if farm and not farm.nearestMob("rip_indra") then M.talkIndra() end
+            if farm then
+                farm.selectedBoss = { name = "rip_indra", level = 1500, pos = Vector3.new(-26952.3, 21.5, 329.4) }
+                if not farm._bossOn then farm.setBossFarm(true) end
+            end
+            task.wait(6)
+        end
+        if farm then farm.setBossFarm(false) end
+    end)
+end
+
+function M.stop()
+    M._cakeOn, M._indraOn = false, false
 end
 
 function M.init(Core, UI)
@@ -4365,34 +4581,16 @@ function M.init(Core, UI)
     if not page then return M end
 
     UI.section(page, "RACE V4")
-    UI.button(page, "Check V4 progress", "Show your Race V4 progress", function()
-        local ok, v = call("RaceV4Progress", "Check")
-        UI.notify(ok and ("V4 progress: " .. tostring(v)) or "Race remote error")
-    end)
-    UI.button(page, "V4 trial teleport", "Teleport to your Race V4 trial", function() call("RaceV4Progress", "Teleport") end)
-    UI.button(page, "Upgrade / Awaken race", "Buy the next race upgrade (V2/V3)", function()
-        call("UpgradeRace", "Buy", 2); UI.notify("Race upgrade requested")
-    end)
-    UI.button(page, "Reroll race", "Reroll your race (needs a reroll item)", function()
-        call("RerollRace"); UI.notify("Race reroll requested")
-    end)
+    UI.button(page, "Check V4 progress", "Query RaceV4Progress", function() M.v4Check() end)
+    UI.button(page, "V4 trial teleport", "Go to the V4 trial room", function() M.v4Teleport() end)
+    UI.button(page, "Upgrade / Awaken race", "Awaken race & fire StartTrial", function() M.upgradeRace() end)
+    UI.button(page, "Reroll race", "Spend fragments to reroll your race", function() M.rerollRace() end)
 
     UI.section(page, "SPECIAL BOSSES")
-    UI.button(page, "Spawn Cake Prince", "Summon the Cake Prince boss", function()
-        local ok = call("CakePrinceSpawner", true)
-        UI.notify(ok and "Cake Prince summoned" or "Cake Prince error")
-    end)
-    UI.toggle(page, "Auto Cake Prince", "Summon Cake Prince then farm it", false, function(s)
-        if s then call("CakePrinceSpawner", true); task.wait(0.5); if not farmBoss("Cake Prince") then UI.notify("Cake Prince not in boss list") end
-        else local farm = Core.modules.farm; if farm then farm.setBossFarm(false) end end
-    end)
-    UI.button(page, "Talk to Indra", "Trigger rip_indra (raid boss)", function()
-        call("IndraTalk"); UI.notify("Indra triggered")
-    end)
-    UI.toggle(page, "Auto Rip Indra", "Talk to Indra then farm rip_indra", false, function(s)
-        if s then call("IndraTalk"); task.wait(0.5); if not farmBoss("rip_indra") then UI.notify("rip_indra not in boss list") end
-        else local farm = Core.modules.farm; if farm then farm.setBossFarm(false) end end
-    end)
+    UI.button(page, "Spawn Cake Prince", "Invoke CakePrinceSpawner (needs 500 cake kills)", function() M.spawnCakePrince() end)
+    UI.toggle(page, "Auto Cake Prince", "Spawn on cooldown + farm Cake Prince", false, function(s) M.setAutoCakePrince(s) end)
+    UI.button(page, "Talk to Indra", "Trigger Rip Indra spawn", function() M.talkIndra() end)
+    UI.toggle(page, "Auto Rip Indra", "Talk to Indra + farm rip_indra", false, function(s) M.setAutoRipIndra(s) end)
 
     Core.register("extras", M)
     return M
@@ -4402,134 +4600,138 @@ return M
 end)()
 
 genv.__BF_INFO = (function()
--- Info: status tab (executor, sea, player, logs).
+-- Info: sea detection + live stats on Info tab; Config save/load; Logs viewer.
 local Players = game:GetService("Players")
-local RS = game:GetService("ReplicatedStorage")
 local LP = Players.LocalPlayer
 
 local M = {}
-M.VERSION = "1.2.0"
+M.VERSION = "0.5.0"
 M._start = os.clock()
 M.sea = "Sea1"
 
-local function dataVal(name)
-    local ok, v = pcall(function() return LP.Data[name].Value end)
-    return ok and v or nil
+local SEA_PLACE = { [2753915549] = "Sea1", [4442272183] = "Sea2", [7449423635] = "Sea3" }
+function M.detectSea()
+    if SEA_PLACE[game.PlaceId] then return SEA_PLACE[game.PlaceId] end
+    for _, o in ipairs(workspace:GetDescendants()) do
+        if o:IsA("BasePart") and o.Position.Z > 25000 then return "Sea2" end
+        if o.Name == "Sea3" or o.Name == "Zou" then return "Sea3" end
+    end
+    return "Sea1"
 end
 
-local function equipped(tip)
-    for _, pool in ipairs({ LP.Character, LP:FindFirstChild("Backpack") }) do
-        if pool then
-            for _, t in ipairs(pool:GetChildren()) do
-                if t:IsA("Tool") and t.ToolTip == tip then return t.Name end
+local function fmtNum(n)
+    if type(n) ~= "number" then return tostring(n or "-") end
+    local s = tostring(math.floor(n))
+    return s:reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", "")
+end
+local function data(k) local d = LP and LP:FindFirstChild("Data"); local v = d and d:FindFirstChild(k); return v and v.Value end
+local function findTool(kind)
+    for _, p in ipairs({ LP and LP.Character, LP and LP:FindFirstChild("Backpack") }) do
+        if p then
+            for _, t in ipairs(p:GetChildren()) do
+                if t:IsA("Tool") and t.ToolTip == kind then return t.Name end
             end
         end
     end
-    return "-"
+    return "None"
 end
-
-local function comma(n)
-    if type(n) ~= "number" then return tostring(n) end
-    local s = tostring(math.floor(n))
-    local out = s:reverse():gsub("(%d%d%d)", "%1,"):reverse()
-    return (out:gsub("^,", ""))
-end
-
 local function uptime()
-    local s = math.floor(os.clock() - M._start)
-    return ("%02d:%02d:%02d"):format(math.floor(s / 3600), math.floor(s % 3600 / 60), s % 60)
+    local t = math.floor(os.clock() - M._start)
+    return ("%dm %ds"):format(math.floor(t / 60), t % 60)
 end
 
-local function executorName()
-    local ok, name, ver = pcall(function() return identifyexecutor() end)
-    if ok and name then return (ver and ver ~= "") and (name .. " " .. ver) or name end
-    return "unknown"
-end
-
-function M.detectSea()
-    local c = RS:FindFirstChild("Remotes") and RS.Remotes:FindFirstChild("CommF_")
-    if c then
-        local ok, v = pcall(function() return c:InvokeServer("TravelZou", "Check") end)
-        if ok and v ~= nil then M.sea = "Sea3"; return M.sea end
-        local ok2, v2 = pcall(function() return c:InvokeServer("TravelDressrosa", "Check") end)
-        if ok2 and v2 ~= nil then M.sea = "Sea2"; return M.sea end
-    end
-    for _, o in ipairs(workspace:GetChildren()) do
-        if o.Name:find("Dressrosa") or o.Name == "Kingdom of Rose" then M.sea = "Sea2"; return M.sea end
-        if o.Name:find("Zou") or o.Name == "Port Town" or o.Name == "Floating Turtle" then M.sea = "Sea3"; return M.sea end
-    end
-    local pid = game.PlaceId
-    if pid == 4442272183 then M.sea = "Sea2"
-    elseif pid == 7449423635 then M.sea = "Sea3"
-    else M.sea = "Sea1" end
-    return M.sea
-end
+function M.stop() M._running = false end
 
 function M.init(Core, UI)
-    M._core, M._ui = Core, UI
-    M.detectSea()
+    M._core, M._running = Core, true
+
+    local ip = UI.page("Info")
+    UI.section(ip, "SCRIPT")
+    local sea = UI.stat(ip, "Sea")
+    local ver = UI.stat(ip, "Version")
+    local exe = UI.stat(ip, "Executor")
+    local up = UI.stat(ip, "Uptime")
+
+    UI.section(ip, "PLAYER")
+    local lv = UI.stat(ip, "Level")
+    local beli = UI.stat(ip, "Beli")
+    local frag = UI.stat(ip, "Fragments")
+    local race = UI.stat(ip, "Race")
+    local fruit = UI.stat(ip, "Fruit")
+
+    UI.section(ip, "LOADOUT")
+    local sword = UI.stat(ip, "Sword")
+    local gun = UI.stat(ip, "Gun")
+    local melee = UI.stat(ip, "Melee")
+
+    ver.Text = M.VERSION
+    exe.Text = (identifyexecutor and identifyexecutor()) or "unknown"
+    M.sea = M.detectSea()
+    sea.Text = M.sea
     UI.setSea(M.sea)
-    M._running = true
-    local page = UI.page("Info")
+    Core.info("detected sea:", M.sea, "placeId:", game.PlaceId)
 
-    UI.section(page, "SCRIPT")
-    local seaLbl = UI.stat(page, "Sea")
-    UI.stat(page, "Version").Text = M.VERSION
-    UI.stat(page, "Executor").Text = executorName()
-    local upLbl = UI.stat(page, "Uptime")
-
-    UI.section(page, "PLAYER")
-    local lvLbl = UI.stat(page, "Level")
-    local beliLbl = UI.stat(page, "Beli")
-    local fragLbl = UI.stat(page, "Fragments")
-    local raceLbl = UI.stat(page, "Race")
-
-    UI.section(page, "LOADOUT")
-    local fruitLbl = UI.stat(page, "Fruit")
-    local swordLbl = UI.stat(page, "Sword")
-    local gunLbl = UI.stat(page, "Gun")
-    local meleeLbl = UI.stat(page, "Melee")
-
-    local function refresh()
-        M.detectSea()
+    local function updateStats()
+        M.sea = M.detectSea()
+        sea.Text = M.sea
         UI.setSea(M.sea)
-        seaLbl.Text = M.sea
-        upLbl.Text = uptime()
-        lvLbl.Text = tostring(dataVal("Level") or "?")
-        beliLbl.Text = comma(dataVal("Beli") or 0)
-        fragLbl.Text = comma(dataVal("Fragments") or 0)
-        raceLbl.Text = tostring(dataVal("Race") or "?")
-        local df = dataVal("DevilFruit")
-        fruitLbl.Text = (df and df ~= "") and tostring(df) or "None"
-        swordLbl.Text = equipped("Sword")
-        gunLbl.Text = equipped("Gun")
-        meleeLbl.Text = equipped("Melee")
+        up.Text = uptime()
+        lv.Text = tostring(data("Level") or "-")
+        beli.Text = fmtNum(data("Beli"))
+        frag.Text = fmtNum(data("Fragments"))
+        race.Text = tostring(data("Race") or "-")
+        fruit.Text = tostring(data("DevilFruit") or "None")
+        sword.Text = findTool("Sword")
+        gun.Text = findTool("Gun")
+        melee.Text = findTool("Melee")
     end
-    refresh()
-    Core.spawn(function() while M._running do task.wait(2); pcall(refresh) end end)
+    updateStats()
 
-    local logPage = UI.page("Logs")
-    local box = UI.output(logPage)
-    local function dump()
-        local out, n = {}, #Core.logs
-        for i = math.max(1, n - 18), n do
-            local e = Core.logs[i]
-            out[#out + 1] = ("%.1f %s: %s"):format(e.t, e.level, e.msg)
-        end
-        box.Text = table.concat(out, "\n")
-    end
-    UI.button(logPage, "Refresh", "Show the latest log lines", dump)
-    UI.button(logPage, "Clear", "Empty the log buffer", function() Core.logs = {}; box.Text = "" end)
+    Core.spawn(function()
+        while M._running do task.wait(2); pcall(updateStats) end
+    end)
+
+    local cp = UI.page("Config")
+    UI.section(cp, "CẤU HÌNH CƠ BẢN")
+    UI.button(cp, "Save config", "Write toggles/sliders to BF_config.json", function()
+        local ok, err = Core.saveConfig()
+        UI.notify(ok and "Saved BF_config.json" or ("Save failed: " .. tostring(err)))
+    end)
+    UI.button(cp, "Load config", "Restore values from BF_config.json", function()
+        local ok, err = Core.loadConfig()
+        UI.notify(ok and "Loaded BF_config.json" or ("Load failed: " .. tostring(err)))
+    end)
+
+    UI.section(cp, "PROFILES (NHIỀU CẤU HÌNH)")
+    local cfgNameBox = UI.textbox(cp, "Tên profile cấu hình (vd: farm, pvp)...")
+    UI.button(cp, "Lưu thành Profile mới", "Lưu cấu hình hiện tại theo tên đã nhập", function()
+        local n = cfgNameBox.Text:gsub("[^%w_%-]", "")
+        if n == "" then UI.notify("Vui lòng nhập tên profile!"); return end
+        local ok = Core.saveNamedConfig(n)
+        UI.notify(ok and ("Đã lưu profile: " .. n) or "Lưu thất bại!")
+    end)
+    UI.button(cp, "Tải Profile theo tên", "Nạp lại profile cấu hình đã lưu", function()
+        local n = cfgNameBox.Text:gsub("[^%w_%-]", "")
+        if n == "" then UI.notify("Vui lòng nhập tên profile!"); return end
+        local ok = Core.loadNamedConfig(n)
+        UI.notify(ok and ("Đã tải profile: " .. n) or "Không tìm thấy profile!")
+    end)
+
+    local lp = UI.page("Logs")
+    local out = UI.output(lp)
+    local function refresh() out.Text = Core.dumpLogs() end
+    refresh()
+    UI.button(lp, "Refresh", "Reload recent log entries", refresh)
+    UI.button(lp, "Clear", "Wipe the in-memory log buffer", function() Core.logs = {}; refresh() end)
 
     Core.register("info", M)
     return M
 end
 
-function M.stop() M._running = false end
-
 return M
 end)()
 
+-- Entry point: wire every module into the shared UI and expose genv.BF.
 local Core = genv.__BF_CORE
 local UI = genv.__BF_UI
 local Teleport = genv.__BF_TELEPORT
@@ -4544,74 +4746,66 @@ local Events = genv.__BF_EVENTS
 local Extras = genv.__BF_EXTRAS
 local Info = genv.__BF_INFO
 
-local function try(label, fn, ...)
-    local ok, err = pcall(fn, ...)
-    if not ok then Core.warn(label .. ":", tostring(err)) end
-    return ok
-end
-
-Core.configure({ prefix = "[BF]", verbose = true })
-Core.info("loading modules...")
-
+Core.configure({ prefix = "[BF]", verbose = true, logToFile = false })
 UI.build(Core)
-Core.register("ui", UI)
 
 UI.addTab("Info", "Script & player status")
-UI.addTab("Farm", "Level, quests, bosses, stats", "Sea1")
+UI.addTab("Farm", "Auto-farm, boss, stats", "Sea1")
 UI.addTab("Farm 2", "Second Sea quests, bosses & materials", "Sea2")
 UI.addTab("Farm 3", "Third Sea quests, bosses & materials", "Sea3")
-UI.addTab("PVP", "Combat, kill aura, aimbot & skills")
-UI.addTab("Teleport", "Fly to islands, bosses, waypoints")
-UI.addTab("Sea", "Travel between seas (Sea 2, Sea 3)")
-UI.addTab("Fruit", "Devil fruit ESP & teleport")
-UI.addTab("Shop", "Buy swords, guns, styles, haki", "Sea1")
-UI.addTab("Shop 2", "Second Sea dealers, legendary sword, ghoul", "Sea2")
-UI.addTab("Shop 3", "Third Sea fighting styles & accessories", "Sea3")
-UI.addTab("Raids/Events", "Auto raid, sea events, elite hunter", "Sea2,Sea3")
-UI.addTab("Extras", "Race V4, Cake Prince, Rip Indra", "Sea3")
-UI.addTab("ESP", "Định vị người chơi, trái ác quỷ, rương, boss, đảo")
-UI.addTab("Tối Ưu FPS", "Fix lag, giảm đồ họa, xóa hiệu ứng, boost FPS")
-UI.addTab("Player", "ESP, mobility, Haki, Anti-AFK")
-UI.addTab("Config", "Save and load settings")
-UI.addTab("Logs", "Recent log entries")
+UI.addTab("PVP", "Combat, aimbot, auto-skills")
+UI.addTab("Teleport", "Islands, bosses & waypoints")
+UI.addTab("Sea", "Travel between seas")
+UI.addTab("Fruit", "Devil fruits & gacha")
+UI.addTab("Shop", "Buy swords, guns, styles & haki", "Sea1")
+UI.addTab("Shop 2", "Second Sea gear, styles & races", "Sea2")
+UI.addTab("Shop 3", "Third Sea styles & legendary dealer", "Sea3")
+UI.addTab("Raids/Events", "Raids & sea events", "Sea2Sea3")
+UI.addTab("Extras", "Race V4 & special bosses", "Sea2Sea3")
+UI.addTab("ESP", "Định vị Người chơi, Trái, Rương, Boss & Đảo")
+UI.addTab("Tối Ưu FPS", "Giảm lag, xóa hiệu ứng, tối ưu RAM & GPU")
+UI.addTab("Player", "ESP, mobility & haki")
+UI.addTab("Config", "Save / load settings")
+UI.addTab("Logs", "Runtime log output")
 
-try("info", Info.init, Core, UI)
-try("teleport", Teleport.init, Core, UI)
-try("combat", Combat.init, Core, UI)
-try("farm", Farm.init, Core, UI)
-try("player", Player.init, Core, UI)
-try("esp", ESP.init, Core, UI)
-try("fps", FPS.init, Core, UI)
-try("fruits", Fruits.init, Core, UI)
-try("shop", Shop.init, Core, UI)
-try("events", Events.init, Core, UI)
-try("extras", Extras.init, Core, UI)
+Teleport.init(Core, UI)
+Combat.init(Core, UI)
+Farm.init(Core, UI)
+Player.init(Core, UI)
+ESP.init(Core, UI)
+FPS.init(Core, UI)
+Fruits.init(Core, UI)
+Shop.init(Core, UI)
+Events.init(Core, UI)
+Extras.init(Core, UI)
+Info.init(Core, UI)
 
-local cfgPage = UI.page("Config")
-UI.button(cfgPage, "Save config", "Write current settings to " .. "BF_config.json", function()
-    local ok, err = Core.saveConfig()
-    UI.notify(ok and "Config saved" or ("Save failed: " .. tostring(err)))
-end)
-UI.button(cfgPage, "Load config", "Restore settings from " .. "BF_config.json", function()
-    local ok, err = Core.loadConfig()
-    UI.notify(ok and "Config loaded" or ("Load failed: " .. tostring(err)))
-end)
+-- Khôi phục cấu hình đã lưu (Sliders / Dropdowns / Cài đặt phụ), tự động tắt các nút Auto Farm/Raid/PVP để an toàn khi mới vào game
+local function restoreSafeConfig()
+    Core.loadLastConfig()
+    local autoKeys = {
+        "Farm/Auto level farm", "Farm/Farm Nearest", "Farm/Auto attack (mobs)", "Farm/Farm Boss", "Farm/Auto Saber", "Farm/Auto collect berries", "Farm/Auto collect chests",
+        "Farm 2/Auto level farm", "Farm 2/Farm Nearest", "Farm 2/Auto Next Island", "Farm 2/Auto attack (mobs)", "Farm 2/Farm Boss", "Farm 2/Material Farm",
+        "Farm 3/Auto level farm", "Farm 3/Farm Nearest", "Farm 3/Auto Next Island", "Farm 3/Auto attack (mobs)", "Farm 3/Farm Boss", "Farm 3/Material Farm",
+        "PVP/Auto attack players", "PVP/Kill aura", "PVP/Aimbot", "PVP/Auto skills", "PVP/Follow nearest", "PVP/Auto Bounty",
+        "Fruit/Grab Fruit", "Fruit/Fruit snipe", "Fruit/Auto Random Fruit",
+        "Raids/Events/Auto Raid", "Raids/Events/Spam Join JobId",
+        "Extras/Auto Cake Prince", "Extras/Auto Rip Indra",
+        "Tối Ưu FPS/Tắt Render 3D (Màn hình đen AFK)"
+    }
+    for _, k in ipairs(autoKeys) do
+        local ctrl = UI._controls[k]
+        if ctrl and ctrl.get() == true then
+            pcall(ctrl.set, false)
+        end
+    end
+end
+restoreSafeConfig()
 
-UI.section(cfgPage, "PROFILES")
-local profName = UI.textbox(cfgPage, "Profile name (e.g. sea1, bounty)...")
-local profList = UI.dropdown(cfgPage, "Saved profiles", "Pick a saved profile", Core.listConfigs(), function(_) end)
-UI.button(cfgPage, "Save as profile", "Save under the typed name (remembered on reload)", function()
-    local n = profName.Text:gsub("[^%w_%-]", "")
-    if n == "" then UI.notify("Type a profile name first"); return end
-    local ok = Core.saveNamedConfig(n)
-    UI.notify(ok and ("Saved profile: " .. n) or "Save failed")
-end)
-UI.button(cfgPage, "Load selected profile", "Apply the chosen profile", function()
-    local n = profList.Get()
-    if not n or n == "-" then UI.notify("No profiles saved yet"); return end
-    local ok = Core.loadNamedConfig(n)
-    UI.notify(ok and ("Loaded: " .. n) or "Load failed")
-end)
-if Core.loadLastConfig() then Core.info("restored last profile") end
-
-Core.info("ready —", 12, "modules loaded")
+genv.BF = {
+    core = Core, ui = UI, teleport = Teleport, combat = Combat,
+    farm = Farm, player = Player, esp = ESP, fps = FPS,
+    fruits = Fruits, shop = Shop, events = Events, extras = Extras, info = Info,
+    unload = Core.unload,
+}
+Core.info("ready — Zebis HUB loaded successfully")
