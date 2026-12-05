@@ -1,3 +1,14 @@
+if Genv.__BF_ESP and type(Genv.__BF_ESP.stop) == "function" then
+    pcall(Genv.__BF_ESP.stop)
+end
+
+-- Dọn sạch toàn bộ Billboard/Highlight cũ còn sót lại trong Workspace
+for _, obj in ipairs(workspace:GetDescendants()) do
+    if obj.Name == "ZebisESP_BB" or obj.Name == "ZebisESP_HL" then
+        pcall(function() obj:Destroy() end)
+    end
+end
+
 Genv.__BF_ESP = (function()
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -17,7 +28,7 @@ M.config = {
     refreshRate = 0.2,
 }
 
-M._entries = {} -- [instance] = { kind, highlight, billboard, label, distLabel, hpBg, hpFill }
+M._entries = {}
 M._running = false
 M._lastScan = 0
 
@@ -41,25 +52,25 @@ local function getPlayerLevel(player)
         local levelObj = data and data:FindFirstChild("Level")
         return levelObj and levelObj.Value
     end)
-    if ok and lv then
+    if ok and lv ~= nil then
         return tostring(lv)
     end
     local ls = player:FindFirstChild("leaderstats")
     local lsLv = ls and (ls:FindFirstChild("Level") or ls:FindFirstChild("Lv"))
-    if lsLv then
+    if lsLv and lsLv.Value ~= nil then
         return tostring(lsLv.Value)
     end
-    return nil
+    return "?"
 end
 
 local function hpColor(pct)
     pct = math.clamp(pct, 0, 1)
     if pct > 0.55 then
-        return Color3.fromRGB(85, 235, 145)
+        return Color3.fromRGB(75, 235, 135)
     elseif pct > 0.25 then
-        return Color3.fromRGB(255, 200, 70)
+        return Color3.fromRGB(255, 195, 65)
     end
-    return Color3.fromRGB(255, 80, 90)
+    return Color3.fromRGB(255, 75, 85)
 end
 
 local function destroyEntry(inst)
@@ -83,66 +94,88 @@ end
 local function createVisual(adorneePart, highlightModel, color, hasHpBar, isPlayer)
     if not adorneePart or not adorneePart.Parent then return nil end
 
+    -- Xóa trùng nếu part đã có ESP cũ
+    for _, child in ipairs(adorneePart:GetChildren()) do
+        if child.Name == "ZebisESP_BB" or child.Name == "ZebisESP_HL" then
+            child:Destroy()
+        end
+    end
+
     local hl = Instance.new("Highlight")
     hl.Name = "ZebisESP_HL"
     hl.FillColor = color
     hl.OutlineColor = Color3.fromRGB(255, 255, 255)
-    hl.FillTransparency = isPlayer and 0.72 or 0.65
-    hl.OutlineTransparency = 0.2
+    hl.FillTransparency = isPlayer and 0.75 or 0.65
+    hl.OutlineTransparency = 0.25
     hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
     hl.Adornee = highlightModel or adorneePart
     hl.Parent = adorneePart
 
     local bb = Instance.new("BillboardGui")
     bb.Name = "ZebisESP_BB"
-    bb.Size = UDim2.fromOffset(160, isPlayer and 42 or (hasHpBar and 36 or 24))
-    bb.StudsOffset = Vector3.new(0, isPlayer and 3.5 or (hasHpBar and 3.2 or 2.4), 0)
+    bb.Size = UDim2.fromOffset(220, isPlayer and 46 or (hasHpBar and 34 or 22))
+    bb.StudsOffset = Vector3.new(0, isPlayer and 3.6 or (hasHpBar and 3.2 or 2.4), 0)
     bb.AlwaysOnTop = true
     bb.MaxDistance = 15000
     bb.Adornee = adorneePart
     bb.Parent = adorneePart
 
+    -- Dùng UIListLayout để xếp dọc 3 thành phần thẳng hàng, không bao giờ lệch
+    local layout = Instance.new("UIListLayout")
+    layout.FillDirection = Enum.FillDirection.Vertical
+    layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+    layout.VerticalAlignment = Enum.VerticalAlignment.Center
+    layout.SortOrder = Enum.SortOrder.LayoutOrder
+    layout.Padding = UDim.new(0, 2)
+    layout.Parent = bb
+
+    -- Dòng 1: Tên - Level
     local lbl = Instance.new("TextLabel")
+    lbl.Name = "TitleLabel"
+    lbl.LayoutOrder = 1
     lbl.BackgroundTransparency = 1
     lbl.Size = UDim2.new(1, 0, 0, 15)
-    lbl.Position = UDim2.fromOffset(0, 0)
-    lbl.Font = Enum.Font.GothamSemibold
-    lbl.TextSize = 11.5
-    lbl.TextColor3 = isPlayer and Color3.fromRGB(255, 245, 245) or color
-    lbl.TextStrokeColor3 = Color3.fromRGB(12, 14, 20)
-    lbl.TextStrokeTransparency = 0.15
+    lbl.Font = Enum.Font.GothamBold
+    lbl.TextSize = 12
+    lbl.TextColor3 = isPlayer and Color3.fromRGB(255, 255, 255) or color
+    lbl.TextStrokeColor3 = Color3.fromRGB(10, 12, 18)
+    lbl.TextStrokeTransparency = 0.1
     lbl.TextTruncate = Enum.TextTruncate.AtEnd
     lbl.Parent = bb
 
+    -- Dòng 2: [ Khoảng cách ] (Chỉ dùng riêng cho Player)
     local distLabel
     if isPlayer then
         distLabel = Instance.new("TextLabel")
+        distLabel.Name = "DistLabel"
+        distLabel.LayoutOrder = 2
         distLabel.BackgroundTransparency = 1
         distLabel.Size = UDim2.new(1, 0, 0, 13)
-        distLabel.Position = UDim2.fromOffset(0, 15)
-        distLabel.Font = Enum.Font.GothamMedium
+        distLabel.Font = Enum.Font.GothamSemibold
         distLabel.TextSize = 10.5
-        distLabel.TextColor3 = Color3.fromRGB(165, 215, 255)
-        distLabel.TextStrokeColor3 = Color3.fromRGB(12, 14, 20)
-        distLabel.TextStrokeTransparency = 0.2
+        distLabel.TextColor3 = Color3.fromRGB(150, 215, 255)
+        distLabel.TextStrokeColor3 = Color3.fromRGB(10, 12, 18)
+        distLabel.TextStrokeTransparency = 0.15
         distLabel.Parent = bb
     end
 
+    -- Dòng 3: Thanh máu mini gọn đẹp (không chữ, không %)
     local hpBg, hpFill
     if hasHpBar then
         hpBg = Instance.new("Frame")
-        hpBg.BackgroundColor3 = Color3.fromRGB(18, 20, 28)
-        hpBg.BackgroundTransparency = 0.15
+        hpBg.Name = "HpBarBg"
+        hpBg.LayoutOrder = 3
+        hpBg.BackgroundColor3 = Color3.fromRGB(15, 18, 24)
+        hpBg.BackgroundTransparency = 0.1
         hpBg.BorderSizePixel = 0
-        -- Thanh máu gọn & ngắn hơn (54% chiều rộng khung cho Player)
-        hpBg.Size = isPlayer and UDim2.new(0.54, 0, 0, 4) or UDim2.new(0.68, 0, 0, 4)
-        hpBg.Position = isPlayer and UDim2.new(0.23, 0, 0, 31) or UDim2.new(0.16, 0, 0, 20)
+        -- Kích thước cố định 64x5px cho Player, 84x5px cho Boss
+        hpBg.Size = isPlayer and UDim2.fromOffset(64, 5) or UDim2.fromOffset(84, 5)
         hpBg.Parent = bb
 
         local stroke = Instance.new("UIStroke")
-        stroke.Color = Color3.fromRGB(10, 12, 18)
+        stroke.Color = Color3.fromRGB(0, 0, 0)
         stroke.Thickness = 1
-        stroke.Transparency = 0.25
+        stroke.Transparency = 0.2
         stroke.Parent = hpBg
 
         local cBg = Instance.new("UICorner")
@@ -150,7 +183,8 @@ local function createVisual(adorneePart, highlightModel, color, hasHpBar, isPlay
         cBg.Parent = hpBg
 
         hpFill = Instance.new("Frame")
-        hpFill.BackgroundColor3 = Color3.fromRGB(85, 235, 145)
+        hpFill.Name = "HpBarFill"
+        hpFill.BackgroundColor3 = Color3.fromRGB(75, 235, 135)
         hpFill.BorderSizePixel = 0
         hpFill.Size = UDim2.new(1, 0, 1, 0)
         hpFill.Parent = hpBg
@@ -186,6 +220,7 @@ end
 local function updateEntryText(e, title, distStuds, hum)
     if e.kind == "player" then
         e.label.Text = title
+
         if e.distLabel then
             if M.config.showDist and distStuds then
                 e.distLabel.Visible = true
@@ -194,11 +229,11 @@ local function updateEntryText(e, title, distStuds, hum)
                 e.distLabel.Visible = false
             end
         end
+
         if e.hpBg and e.hpFill then
             if M.config.showHp and hum and hum.MaxHealth > 0 then
                 local pct = math.clamp(hum.Health / hum.MaxHealth, 0, 1)
                 e.hpBg.Visible = true
-                e.hpBg.Position = UDim2.new(0.23, 0, 0, M.config.showDist and 31 or 18)
                 e.hpFill.Size = UDim2.new(pct, 0, 1, 0)
                 e.hpFill.BackgroundColor3 = hpColor(pct)
             else
@@ -208,6 +243,7 @@ local function updateEntryText(e, title, distStuds, hum)
         return
     end
 
+    -- Định dạng cho Fruit / Chest / Boss / Island
     local parts = { title }
     if M.config.showDist and distStuds then
         parts[#parts + 1] = ("[%dm]"):format(math.floor(distStuds))
@@ -253,7 +289,7 @@ local function scanAndUpdate()
     local myPos = mh and mh.Position
     local active = {}
 
-    -- 1. Player ESP (Tên - Level / [ Khoảng Cách ] / Thanh Máu)
+    -- 1. Player ESP: Tên - Level / [ Khoảng cách ] / Thanh Máu
     if M.config.players then
         for _, p in ipairs(Players:GetPlayers()) do
             if p ~= LP and p.Character then
@@ -267,7 +303,7 @@ local function scanAndUpdate()
                         local e = ensureEntry(ch, "player", root, ch, Color3.fromRGB(255, 95, 105), true, true)
                         if e then
                             local lv = getPlayerLevel(p)
-                            local header = lv and (p.Name .. " - Lv." .. lv) or p.Name
+                            local header = ("%s - Lv.%s"):format(p.Name, lv)
                             updateEntryText(e, header, dist, hum)
                         end
                     end
