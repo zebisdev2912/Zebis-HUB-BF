@@ -4,7 +4,7 @@
 # main.lua les récupère via ses fallbacks `genv.__BF_X or require(...)`.
 import pathlib
 
-ORDER = ["core", "ui", "teleport", "combat", "farm", "player", "esp", "fps", "fruits", "shop", "events", "extras", "info"]
+ORDER = ["core", "ui", "teleport", "combat", "farm", "player", "esp", "fps", "fruits", "shop", "events", "extras", "info"]  # deps avant main
 src = pathlib.Path("src")
 
 parts = [
