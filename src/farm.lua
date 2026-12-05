@@ -1,23 +1,30 @@
--- Farm: level auto-farm. Flies to the quest mob's spawn (not just the nearest enemy) and
--- attacks through Combat. Mob/quest lists are per-sea (currentList picks by the detected sea).
+genv.__BF_FARM = (function()
+-- Farm: Nâng cấp tự động trang bị vũ khí theo loại hoặc tên cụ thể + AlignPosition BringMobs + Auto Skills.
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local CollectionService = game:GetService("CollectionService")
 local LP = Players.LocalPlayer
 
 local M = {}
 M.config = {
-    questInterval = 5, attackInterval = 0.2, heightOffset = 14,
-    hoverRange = 55,
-    bring = false,
-    equip = false, equipType = "Melee",
+    questInterval = 5, attackInterval = 0.16, heightOffset = 14,
+    hoverRange = 250,
+    bring = true,
+    bringDistance = 300,
+    useSkillsInFarm = false,
+    equip = true,              -- Mặc định BẬT tự động cầm vũ khí
+    equipType = "Melee",       -- Loại vũ khí: Melee | Sword | Gun | Blox Fruit
+    equipExactName = "Auto (Theo loại)", -- Tên vũ khí cụ thể trong túi đồ
     stat = "Melee", statAmount = 1,
 }
 M._mobName = nil
 M._anchor, M._collecting = nil, false
 M._fruitSkip = setmetatable({}, { __mode = "k" })
 M._fruitTries = setmetatable({}, { __mode = "k" })
-M._decollided = setmetatable({}, { __mode = "k" })
+M._bringing = {}
+M._bringPos = {}
+M._simTick = 0
 M._bv = nil
 M.stats = { "Melee", "Defense", "Sword", "Gun", "Blox Fruit" }
 
@@ -266,14 +273,81 @@ M.sea2materials = {
 }
 M.selectedBoss = nil
 M.selected = nil
-M._statAuto, M._farmOn, M._bossOn, M._nearestOn, M._warn = false, false, false, false, 0
+M._statAuto, M._farmOn, M._bossOn, M._nearestOn, M._berryOn, M._warn = false, false, false, false, false, 0
 M._curKey, M._target = nil, nil
 M._killCount, M._killReq, M._prevAlive = 0, 8, nil
 
 local function commF() local r = RS:FindFirstChild("Remotes"); return r and r:FindFirstChild("CommF_") end
 local function hrp() local ch = LP.Character; return ch and ch:FindFirstChild("HumanoidRootPart") end
 
--- Lấy tọa độ Spawn động từ _WorldOrigin.EnemySpawns (chuẩn theo map hiện tại), fallback về M.spawns
+local function claimSimulationRadius(rad)
+    if (tick() - M._simTick) > 0 then
+        M._simTick = tick() + 5
+        if setsimulationradius then pcall(setsimulationradius, rad) end
+        if sethiddenproperty then pcall(sethiddenproperty, LP, "SimulationRadius", rad) end
+    end
+end
+
+local function attachAlignBring(mob, mobName, hum, root)
+    if M._bringing[mob] then return end
+    M._bringing[mob] = true
+
+    local att0 = Instance.new("Attachment")
+    att0.Name = "ZebisBringAtt0"
+    att0.Parent = root
+
+    local ap = Instance.new("AlignPosition")
+    ap.Name = "ZebisBringAP"
+    ap.Mode = Enum.PositionAlignmentMode.OneAttachment
+    ap.Attachment0 = att0
+    ap.MaxForce = math.huge
+    ap.MaxVelocity = math.huge
+    ap.Responsiveness = 200
+    ap.Position = M._bringPos[mobName] or root.Position
+    ap.Parent = root
+
+    for _, bp in ipairs(mob:GetDescendants()) do
+        if bp:IsA("BasePart") and bp.CanCollide then bp.CanCollide = false end
+    end
+
+    task.spawn(function()
+        while mob.Parent == workspace:FindFirstChild("Enemies") and hum and hum.Health > 0 and root.Parent == mob do
+            local targetPos = M._bringPos[mobName]
+            if not M.config.bring or not targetPos then break end
+            if (targetPos - root.Position).Magnitude <= M.config.bringDistance then
+                if ap.Position ~= targetPos then ap.Position = targetPos end
+            else
+                break
+            end
+            task.wait(0.2)
+        end
+        M._bringing[mob] = nil
+        pcall(function() ap:Destroy(); att0:Destroy() end)
+    end)
+end
+
+function M.bringMobsSmart(targetMob, anchorPos)
+    local root = targetMob and (targetMob:FindFirstChild("HumanoidRootPart") or targetMob.PrimaryPart)
+    if not root then return end
+    local name = targetMob.Name
+    claimSimulationRadius(9e9)
+
+    local dest = anchorPos or root.Position
+    if not M._bringPos[name] or (dest - M._bringPos[name]).Magnitude > 25 then
+        M._bringPos[name] = dest
+    end
+
+    local h = hrp()
+    local myPos = h and h.Position or dest
+    for _, e in ipairs(M.aliveMobs(name)) do
+        local hum = e:FindFirstChildOfClass("Humanoid")
+        local ep = e:FindFirstChild("HumanoidRootPart") or e.PrimaryPart
+        if hum and ep and (myPos - ep.Position).Magnitude <= M.config.bringDistance then
+            attachAlignBring(e, name, hum, ep)
+        end
+    end
+end
+
 function M.getDynamicSpawn(mobName)
     local wo = workspace:FindFirstChild("_WorldOrigin")
     local spawns = wo and wo:FindFirstChild("EnemySpawns")
@@ -329,7 +403,7 @@ function M.nearestMob(name)
         if e.Name:lower() == name:lower() then
             local hum = e:FindFirstChildOfClass("Humanoid")
             local part = e:FindFirstChild("HumanoidRootPart") or e.PrimaryPart
-            if hum and hum.Health > 0 and part and part.Position.Y > -5 then
+            if hum and hum.Health > 0 and part then
                 local d = (part.Position - h.Position).Magnitude
                 if not bestD or d < bestD then best, bestD = e, d end
             end
@@ -346,26 +420,113 @@ function M.warnEnemies(want)
     if M._core then M._core.warn("no '" .. want .. "' nearby; enemies:", table.concat(list, ", ")) end
 end
 
-local function isKind(t, kind)
-    if kind == "Fruit" then
-        local o = t:GetAttribute("OriginalName")
-        return (o and tostring(o):find("-") ~= nil) or t.ToolTip == "Blox Fruit"
+-- =========================================================================
+-- HỆ THỐNG NHẬN DIỆN & TỰ ĐỘNG CẦM VŨ KHÍ (ĐÃ FIX LỖI & MỞ RỘNG)
+-- =========================================================================
+local function isIgnoredTool(t)
+    if not t then return true end
+    local tip = tostring(t.ToolTip or "")
+    local name = tostring(t.Name or "")
+    if tip:find("Fishing") or tip:find("Rod") or name:find("Rod") or name:find("Microchip") or name == "Cup" then
+        return true
     end
-    return t.ToolTip == kind
+    return false
 end
-function M.equipWeapon(kind)
-    local ch = LP.Character
-    local hum = ch and ch:FindFirstChildOfClass("Humanoid")
-    if not (ch and hum) then return end
-    local eq = ch:FindFirstChildOfClass("Tool")
-    if eq and isKind(eq, kind) then return end
-    for _, pool in ipairs({ ch, LP:FindFirstChild("Backpack") }) do
+
+local function isFruitTool(t)
+    local tip = tostring(t.ToolTip or "")
+    local orig = t:GetAttribute("OriginalName")
+    return tip == "Blox Fruit"
+        or (orig and tostring(orig):find("-") ~= nil)
+        or (t:FindFirstChild("LeftClickRemote") ~= nil)
+end
+
+local function isKind(t, kind)
+    if not t or not t:IsA("Tool") or isIgnoredTool(t) then return false end
+    local tip = tostring(t.ToolTip or "")
+
+    -- Nếu khớp đúng tên vũ khí cụ thể đang chọn
+    if kind and t.Name:lower() == tostring(kind):lower() then
+        return true
+    end
+
+    -- Phân loại theo nhóm vũ khí
+    if kind == "Fruit" or kind == "Blox Fruit" then
+        return isFruitTool(t)
+    elseif kind == "Melee" then
+        return tip == "Melee"
+    elseif kind == "Sword" then
+        return tip == "Sword"
+    elseif kind == "Gun" then
+        return tip == "Gun"
+    end
+
+    return tip == kind
+end
+
+-- Quét toàn bộ vũ khí chiến đấu đang có trên người & trong túi đồ
+function M.getOwnedWeapons()
+    local list = { "Auto (Theo loại)" }
+    local seen = {}
+    for _, pool in ipairs({ LP.Character, LP:FindFirstChild("Backpack") }) do
         if pool then
             for _, t in ipairs(pool:GetChildren()) do
-                if t:IsA("Tool") and isKind(t, kind) then hum:EquipTool(t); return end
+                if t:IsA("Tool") and not isIgnoredTool(t) and not seen[t.Name] then
+                    seen[t.Name] = true
+                    list[#list + 1] = t.Name
+                end
             end
         end
     end
+    return list
+end
+
+function M.equipWeapon(kind)
+    local ch = LP.Character
+    local hum = ch and ch:FindFirstChildOfClass("Humanoid")
+    if not (ch and hum) then return false end
+
+    -- Ưu tiên tên vũ khí cụ thể nếu người dùng đã chọn trong dropdown "Chọn vũ khí cụ thể"
+    local targetSpec = kind
+    if not targetSpec then
+        if M.config.equipExactName and M.config.equipExactName ~= "Auto (Theo loại)" then
+            targetSpec = M.config.equipExactName
+        else
+            targetSpec = M.config.equipType or "Melee"
+        end
+    end
+
+    -- Nếu đang cầm đúng món cần dùng thì giữ nguyên
+    local eq = ch:FindFirstChildOfClass("Tool")
+    if eq and isKind(eq, targetSpec) then return true end
+
+    -- Tìm trong Character hoặc Backpack để trang bị
+    for _, pool in ipairs({ ch, LP:FindFirstChild("Backpack") }) do
+        if pool then
+            for _, t in ipairs(pool:GetChildren()) do
+                if t:IsA("Tool") and isKind(t, targetSpec) then
+                    pcall(function() hum:EquipTool(t) end)
+                    return true
+                end
+            end
+        end
+    end
+
+    -- Fallback: nếu chọn theo tên cụ thể nhưng không tìm thấy (VD mới đổi trái/kiếm), tự chuyển về loại vũ khí
+    if targetSpec ~= M.config.equipType and M.config.equipType then
+        for _, pool in ipairs({ ch, LP:FindFirstChild("Backpack") }) do
+            if pool then
+                for _, t in ipairs(pool:GetChildren()) do
+                    if t:IsA("Tool") and isKind(t, M.config.equipType) then
+                        pcall(function() hum:EquipTool(t) end)
+                        return true
+                    end
+                end
+            end
+        end
+    end
+
+    return false
 end
 
 function M.startQuest()
@@ -391,6 +552,42 @@ end
 
 function M.setStatAuto(on) M._statAuto = on; if on then loop("_statAuto", function() M.addPoint() end, 1) end end
 
+function M.setBerryFarm(on)
+    M._berryOn = on and true or false
+    if not (M._berryOn and M._core) then return end
+    M._core.spawn(function()
+        local tp = M._core.modules.teleport
+        while M._berryOn do
+            local h = hrp()
+            local bushes = CollectionService:GetTagged("BerryBush")
+            local best, bestD = nil, math.huge
+            if h then
+                for _, bush in ipairs(bushes) do
+                    if bush.Parent and next(bush:GetAttributes()) ~= nil then
+                        local pos = bush.Parent:GetPivot().Position
+                        local d = (pos - h.Position).Magnitude
+                        if d < bestD then best, bestD = bush, d end
+                    end
+                end
+            end
+            if best and tp then
+                local pos = best.Parent:GetPivot().Position
+                tp.go(pos + Vector3.new(0, 4, 0))
+                if bestD < 25 then
+                    for _, d in ipairs(best.Parent:GetDescendants()) do
+                        if d:IsA("ProximityPrompt") and fireproximityprompt then
+                            pcall(fireproximityprompt, d)
+                        end
+                    end
+                end
+                task.wait(0.4)
+            else
+                task.wait(1.2)
+            end
+        end
+    end)
+end
+
 function M._farmStep(combat, teleport)
     local q = M.selected or M.bestForLevel()
     M._mobName = q.mob
@@ -408,6 +605,9 @@ function M._farmStep(combat, teleport)
         return
     end
     M._collecting = false
+
+    -- Luôn đảm bảo cầm sẵn vũ khí đã chọn ngay khi bắt đầu vòng lặp farm
+    if M.config.equip then M.equipWeapon() end
 
     local list = M.aliveMobs(q.mob)
     local curr = {}
@@ -431,38 +631,35 @@ function M._farmStep(combat, teleport)
         local part = target:FindFirstChild("HumanoidRootPart") or target.PrimaryPart
         local h = hrp()
         if part and h then
-            local dist = (part.Position - h.Position).Magnitude
-            if dist > M.config.hoverRange then
+            if (part.Position - h.Position).Magnitude > M.config.hoverRange then
                 teleport.go(part.Position + Vector3.new(0, M.config.heightOffset, 0))
             else
                 teleport.cancel()
-                if M.config.bring and not M._anchor then
-                    M._anchor = part.Position
-                end
+            end
+            if M.config.bring then
+                M.bringMobsSmart(target, part.Position)
             end
         end
-        if M.config.equip then M.equipWeapon(M.config.equipType) end
+        if M.config.equip then M.equipWeapon() end
         if M.config.bring then
-            for _, e in ipairs(list) do combat.attackOnce(e) end
+            combat.attackMany(list)
         else
             combat.attackOnce(target)
         end
+        if M.config.useSkillsInFarm and part then
+            combat.useSkillsSmart(part.Position)
+        end
         if combat.config.targetPlayers then combat.attackPlayersInRange(combat.config.playerRange) end
         task.wait(M.config.attackInterval)
-    elseif M.config.bring and M._anchor then
-        M._anchor = nil
-        task.wait(0.2)
     else
-        M._target = nil
         local sp, h = M.getDynamicSpawn(q.mob), hrp()
         if sp and teleport and h then
             local dist = (h.Position - sp).Magnitude
-            if dist > 60 then
+            if dist > 150 then
                 teleport.go(sp + Vector3.new(0, M.config.heightOffset, 0))
-                task.wait(0.35)
+                task.wait(math.clamp(dist / ((teleport.config and teleport.config.speed) or 150), 0.3, 90) + 0.3)
             else
-                teleport.cancel()
-                task.wait(0.6)
+                task.wait(1.0)
             end
         else
             M.warnEnemies(q.mob)
@@ -471,12 +668,16 @@ function M._farmStep(combat, teleport)
     end
 end
 
--- _farmGen versions the loop: a restart bumps the gen so any stale loop exits on its next check.
 function M._runFarmLoop()
     local gen = M._farmGen
     M._core.spawn(function()
         local combat, teleport = M._core.modules.combat, M._core.modules.teleport
-        if combat and combat.setupHitId then combat.setupHitId() end
+        if combat and combat.setupHitId then
+            combat.setupHitId()
+            task.delay(0.7, function()
+                if M._farmOn and M.config.equip then M.equipWeapon() end
+            end)
+        end
         while M._farmOn and M._farmGen == gen do
             M._lastTick = os.clock()
             local ok, err = pcall(M._farmStep, combat, teleport)
@@ -506,14 +707,14 @@ function M.setFarm(on)
     M._farmOn = on
     if on then M._bossOn, M._nearestOn = false, false end
     if not M._core then return end
-    if not on and M._core.modules.teleport then M._core.modules.teleport.cancel() end
     M._curKey, M._target, M._collecting, M._anchor = nil, nil, false, nil
     M._killCount, M._killReq, M._prevAlive = 0, 8, nil
+    M._bringPos = {}
     M._fruitSkip = setmetatable({}, { __mode = "k" })
     M._fruitTries = setmetatable({}, { __mode = "k" })
-    M._decollided = setmetatable({}, { __mode = "k" })
     if on and not M.selected and M._ui then M._ui.notify("Auto quest: " .. M.bestForLevel().label) end
     if on then
+        if M.config.equip then M.equipWeapon() end
         M._farmGen = (M._farmGen or 0) + 1
         M._lastTick = os.clock()
         M._runFarmLoop()
@@ -525,14 +726,19 @@ end
 function M.setNearestFarm(on)
     M._nearestOn = on
     if on then M._farmOn, M._bossOn = false, false end
-    if not M._core then return end
-    if not on and M._core.modules.teleport then M._core.modules.teleport.cancel() end
-    if not on then return end
+    if not (on and M._core) then return end
     M._mobName, M._anchor, M._target = nil, nil, nil
+    M._bringPos = {}
     M._core.spawn(function()
         local combat, teleport = M._core.modules.combat, M._core.modules.teleport
-        if combat and combat.setupHitId then combat.setupHitId() end
+        if combat and combat.setupHitId then
+            combat.setupHitId()
+            task.delay(0.7, function()
+                if M._nearestOn and M.config.equip then M.equipWeapon() end
+            end)
+        end
         while M._nearestOn do
+            if M.config.equip then M.equipWeapon() end
             local target = combat and combat.nearest(1e9)
             if target and teleport and combat then
                 M._target = target
@@ -541,12 +747,11 @@ function M.setNearestFarm(on)
                 if part and h then
                     if (part.Position - h.Position).Magnitude > M.config.hoverRange then
                         teleport.go(part.Position + Vector3.new(0, M.config.heightOffset, 0))
-                    else
-                        teleport.cancel()
                     end
+                    if M.config.bring then M.bringMobsSmart(target, part.Position) end
                 end
-                if M.config.equip then M.equipWeapon(M.config.equipType) end
                 combat.attackOnce(target)
+                if M.config.useSkillsInFarm and part then combat.useSkillsSmart(part.Position) end
                 if combat.config.targetPlayers then combat.attackPlayersInRange(combat.config.playerRange) end
             else
                 M._target = nil
@@ -560,14 +765,18 @@ end
 function M.setBossFarm(on)
     M._bossOn = on
     if on then M._farmOn, M._nearestOn = false, false end
-    if not M._core then return end
-    if not on and M._core.modules.teleport then M._core.modules.teleport.cancel() end
-    if not on then return end
+    if not (on and M._core) then return end
     M._target = nil
     M._core.spawn(function()
         local combat, teleport = M._core.modules.combat, M._core.modules.teleport
-        if combat and combat.setupHitId then combat.setupHitId() end
+        if combat and combat.setupHitId then
+            combat.setupHitId()
+            task.delay(0.7, function()
+                if M._bossOn and M.config.equip then M.equipWeapon() end
+            end)
+        end
         while M._bossOn do
+            if M.config.equip then M.equipWeapon() end
             local b = M.selectedBoss
             if not b then task.wait(1) else
                 local target = M.nearestMob(b.name)
@@ -575,23 +784,19 @@ function M.setBossFarm(on)
                     M._target = target
                     local part = target:FindFirstChild("HumanoidRootPart") or target.PrimaryPart
                     local h = hrp()
-                    if part and h and teleport then
-                        if (part.Position - h.Position).Magnitude > M.config.hoverRange then
-                            teleport.go(part.Position + Vector3.new(0, M.config.heightOffset, 0))
-                        else
-                            teleport.cancel()
-                        end
+                    if part and h and teleport and (part.Position - h.Position).Magnitude > M.config.hoverRange then
+                        teleport.go(part.Position + Vector3.new(0, M.config.heightOffset, 0))
                     end
-                    if M.config.equip then M.equipWeapon(M.config.equipType) end
                     if combat then
                         combat.attackOnce(target)
+                        if M.config.useSkillsInFarm and part then combat.useSkillsSmart(part.Position) end
                         if combat.config.targetPlayers then combat.attackPlayersInRange(combat.config.playerRange) end
                     end
                     task.wait(M.config.attackInterval)
                 else
                     M._target = nil
                     if teleport and b.pos then teleport.go(b.pos + Vector3.new(0, M.config.heightOffset, 0)) end
-                    task.wait(1.2)
+                    task.wait(2)
                 end
             end
         end
@@ -621,7 +826,7 @@ function M.setAutoNextIsland(on)
 end
 
 function M.stop()
-    M._statAuto, M._farmOn, M._bossOn, M._nearestOn = false, false, false, false
+    M._statAuto, M._farmOn, M._bossOn, M._nearestOn, M._berryOn = false, false, false, false, false
     if M._bv then pcall(function() M._bv:Destroy() end); M._bv = nil end
     local h = hrp()
     if h and h.Anchored then h.Anchored = false end
@@ -630,7 +835,6 @@ end
 function M.init(Core, UI)
     M._core, M._ui = Core, UI
 
-    -- BodyVelocity chống trọng lực kéo nhân vật rớt xuống biển khi đang farm
     Core.track(RunService.Stepped:Connect(function()
         local farming = M._farmOn or M._bossOn or M._nearestOn
         local ch = LP.Character
@@ -660,55 +864,30 @@ function M.init(Core, UI)
     Core.track(RunService.RenderStepped:Connect(function()
         if not (M._farmOn or M._bossOn or M._nearestOn) then return end
         local h = hrp()
-        if not h then return end
+        if not h or M._collecting then return end
         if h.Anchored then h.Anchored = false end
         h.AssemblyLinearVelocity = Vector3.zero
-        if M._collecting then return end
 
-        local teleport = M._core and M._core.modules.teleport
-
-        if M.config.bring and M._anchor then
-            if teleport then teleport.cancel() end
-            h.CFrame = CFrame.new(M._anchor + Vector3.new(0, M.config.heightOffset, 0))
+        local t = M._target
+        local part = t and (t:FindFirstChild("HumanoidRootPart") or t.PrimaryPart)
+        if part and (part.Position - h.Position).Magnitude < M.config.hoverRange then
+            local focusPos = (M.config.bring and M._mobName and M._bringPos[M._mobName]) or part.Position
+            h.CFrame = CFrame.new(focusPos + Vector3.new(0, M.config.heightOffset, 0))
             h.AssemblyLinearVelocity = Vector3.zero
-            if M._mobName then
-                local folder = workspace:FindFirstChild("Enemies")
-                if folder then
-                    for _, e in ipairs(folder:GetChildren()) do
-                        if e.Name:lower() == M._mobName:lower() then
-                            local hum = e:FindFirstChildOfClass("Humanoid")
-                            local ep = e:FindFirstChild("HumanoidRootPart") or e.PrimaryPart
-                            if hum and hum.Health > 0 and ep then
-                                if not M._decollided[e] then
-                                    for _, bp in ipairs(e:GetDescendants()) do
-                                        if bp:IsA("BasePart") then bp.CanCollide = false end
-                                    end
-                                    M._decollided[e] = true
-                                end
-                                ep.CFrame = CFrame.new(M._anchor)
-                                ep.AssemblyLinearVelocity = Vector3.zero
-                            end
-                        end
-                    end
-                end
-            end
-        else
-            local t = M._target
-            local part = t and (t:FindFirstChild("HumanoidRootPart") or t.PrimaryPart)
-            local hum = t and t:FindFirstChildOfClass("Humanoid")
-            if part and hum and hum.Health > 0 and part.Position.Y > -5 then
-                if (part.Position - h.Position).Magnitude <= M.config.hoverRange then
-                    if teleport then teleport.cancel() end
-                    h.CFrame = CFrame.new(part.Position + Vector3.new(0, M.config.heightOffset, 0))
-                    h.AssemblyLinearVelocity = Vector3.zero
-                end
-            else
-                M._target = nil
-            end
         end
     end))
 
     local combat = Core.modules.combat
+    local equipToggles = {}
+
+    local function syncEquipToggleUI(state)
+        M.config.equip = state
+        for _, tg in ipairs(equipToggles) do
+            if tg and tg.Get() ~= state then
+                tg.Set(state)
+            end
+        end
+    end
 
     local function buildFarm(page, mobs, bosses, saber, materials)
         UI.toggle(page, "Auto level farm", "Quest + move to quest mob + attack", false, function(s) M.setFarm(s) end)
@@ -724,17 +903,52 @@ function M.init(Core, UI)
             M._curKey = nil
         end)
         UI.slider(page, "Height offset", "Studs above the mob", 0, 40, M.config.heightOffset, function(v) M.config.heightOffset = v end)
-        UI.toggle(page, "Bring mob", "Stack mobs on one spot under you", false, function(s) M.config.bring = s end)
+        UI.toggle(page, "Bring mob", "Smoothly group mobs using AlignPosition physics", M.config.bring, function(s) M.config.bring = s end)
+        UI.slider(page, "Bring Distance", "Maximum radius to pull mobs together", 50, 500, M.config.bringDistance, function(v) M.config.bringDistance = v end)
+        UI.toggle(page, "Auto skills", "Use unlocked weapon skills while farming", M.config.useSkillsInFarm, function(s) M.config.useSkillsInFarm = s end)
 
         UI.toggle(page, "Auto attack (mobs)", "Attack the nearest mob (standalone)", false, function(s)
+            if s and M.config.equip then M.equipWeapon() end
             if combat then combat.setMobAuto(s) end
         end)
         UI.slider(page, "Attack range", "Mob detection radius", 1, 300, combat and combat.config.range or 120, function(v)
             if combat then combat.config.range = v end
         end)
 
-        UI.dropdown(page, "Auto equip", "Weapon to equip while farming", { "Melee", "Sword", "Gun", "Fruit" }, function(s) M.config.equipType = s end)
-        UI.toggle(page, "Auto equip on", "Equip the chosen weapon to farm with", false, function(s) M.config.equip = s end)
+        -- PHẦN CHỌN VŨ KHÍ ĐỂ FARM (MỞ RỘNG)
+        UI.section(page, "CHỌN VŨ KHÍ FARM")
+        UI.dropdown(page, "Loại vũ khí", "Chọn nhóm: Melee, Sword, Gun hoặc Blox Fruit", { "Melee", "Sword", "Gun", "Blox Fruit" }, function(s)
+            M.config.equipType = s
+            M.config.equipExactName = "Auto (Theo loại)"
+            syncEquipToggleUI(true)
+            M.equipWeapon(s)
+        end)
+
+        local weaponBox = UI.textbox(page, "Nhập tên vũ khí cụ thể (để trống = theo loại)...")
+        UI.button(page, "Áp dụng tên vũ khí", "Cầm đúng vũ khí bạn vừa nhập (VD: Sharkman Karate, Cursed Dual Katana...)", function()
+            local txt = weaponBox.Text:match("^%s*(.-)%s*$")
+            if txt == "" then
+                M.config.equipExactName = "Auto (Theo loại)"
+                UI.notify("Đã chuyển về tự động chọn theo loại: " .. M.config.equipType)
+            else
+                M.config.equipExactName = txt
+                syncEquipToggleUI(true)
+                local ok = M.equipWeapon(txt)
+                UI.notify(ok and ("Đã trang bị: " .. txt) or ("Không tìm thấy '" .. txt .. "' trong túi!"))
+            end
+        end)
+
+        UI.button(page, "Cầm vũ khí ngay", "Trang bị vũ khí đang chọn lập tức", function()
+            syncEquipToggleUI(true)
+            local ok = M.equipWeapon()
+            if not ok then UI.notify("Không tìm thấy vũ khí phù hợp trong túi đồ!") end
+        end)
+
+        local eqToggle = UI.toggle(page, "Tự động cầm vũ khí", "Luôn giữ vũ khí đã chọn khi đang farm", M.config.equip, function(s)
+            M.config.equip = s
+            if s then M.equipWeapon() end
+        end)
+        equipToggles[#equipToggles + 1] = eqToggle
 
         UI.section(page, "BOSS")
         local bl = {}
@@ -770,8 +984,13 @@ function M.init(Core, UI)
     buildFarm(UI.page("Farm 2"), M.sea2, M.bosses2, false, M.sea2materials)
     buildFarm(UI.page("Farm 3"), M.sea3, M.bosses3, false, M.sea3materials)
 
+    local mp = UI.page("Farm")
+    UI.section(mp, "CHESTS & BERRIES")
+    UI.toggle(mp, "Auto collect berries", "Automatically harvest nearby BerryBushes", false, function(s) M.setBerryFarm(s) end)
+
     Core.register("farm", M)
     return M
 end
 
 return M
+end)()
