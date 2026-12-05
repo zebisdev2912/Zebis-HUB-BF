@@ -211,6 +211,27 @@ __MODULES["ui"] = function()
 -- UI: Giao diện thu gọn (495x325), chữ rõ nét, ô nhập số trực tiếp thay cho thanh kéo, Việt hóa tên chức năng
 local UIS = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
+
+local function detectInitialSea()
+    local pid = game.PlaceId
+    if pid == 2753915549 or pid == 85211729168715 then
+        return "Sea1"
+    elseif pid == 4442272183 or pid == 79091703265657 then
+        return "Sea2"
+    elseif pid == 7449423635 or pid == 100117331123089 then
+        return "Sea3"
+    end
+    local map = Workspace:FindFirstChild("Map")
+    if map then
+        if map:FindFirstChild("TikiOutpost") or map:FindFirstChild("Turtle") or map:FindFirstChild("PortTown") then
+            return "Sea3"
+        elseif map:FindFirstChild("Dressrosa") or map:FindFirstChild("GreenZone") or map:FindFirstChild("Cafe") then
+            return "Sea2"
+        end
+    end
+    return "Sea1"
+end
 
 local UI = {}
 UI.tabs = {}
@@ -218,7 +239,7 @@ UI._current = nil
 UI._controls = {}
 UI._toggles = {}
 UI._searchQ = ""
-UI._currentSea = "Sea1"
+UI._currentSea = detectInitialSea()
 UI._seaHooks = {}
 
 local function register(page, title, api)
@@ -475,6 +496,9 @@ function UI.build(Core)
     local old = host:FindFirstChild("ZebisHUB")
     if old then old:Destroy() end
 
+    -- Đảm bảo cập nhật lại Sea khi build UI
+    UI._currentSea = detectInitialSea()
+
     local gui = new("ScreenGui", {
         Name = "ZebisHUB",
         ResetOnSpawn = false,
@@ -485,7 +509,6 @@ function UI.build(Core)
     Core.onCleanup(function() if gui then gui:Destroy() end end)
 
     local logoAsset = resolveLogoAsset()
-    -- Thu nhỏ kích thước tổng thể cho gọn màn hình nhưng giữ padding & font dễ đọc
     local WIN_W, WIN_H, HEADER_H, SIDE_W = 495, 325, 42, 128
 
     local root = new("Frame", {
@@ -549,7 +572,6 @@ function UI.build(Core)
         Position = UDim2.fromOffset(44, 24),
     }, header)
 
-    -- Nút dừng khẩn cấp toàn bộ chức năng ngay trên thanh tiêu đề
     local stopAllBtn = new("TextButton", {
         Text = "Dừng hết",
         Font = Enum.Font.GothamBold,
@@ -650,7 +672,6 @@ function UI.build(Core)
         UI.refreshTabs()
     end)
 
-    -- Kéo thả cửa sổ
     local dragging, ds, sp
     Core.track(header.InputBegan:Connect(function(i)
         if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
@@ -669,7 +690,6 @@ function UI.build(Core)
         end
     end))
 
-    -- Nút tròn thu gọn nổi
     local orb = new("ImageButton", {
         Name = "ZebisLogoToggle",
         Image = logoAsset or "",
@@ -733,6 +753,7 @@ function UI.build(Core)
 end
 
 function UI.addTab(name, desc, sea)
+    local isVis = seaMatches(sea, UI._currentSea)
     local btn = new("TextButton", {
         Name = name,
         Text = "",
@@ -740,7 +761,7 @@ function UI.addTab(name, desc, sea)
         BackgroundColor3 = Color3.fromRGB(25, 28, 37),
         BorderSizePixel = 0,
         Size = UDim2.new(1, 0, 0, 27),
-        Visible = seaMatches(sea, UI._currentSea),
+        Visible = isVis,
     }, UI._tabList)
     corner(btn, 6)
     local activeMark = new("Frame", {
@@ -780,7 +801,7 @@ function UI.addTab(name, desc, sea)
 
     btn.MouseButton1Click:Connect(function() UI.select(name) end)
     UI.tabs[name] = { button = btn, page = page, sea = sea }
-    if not UI._current then UI.select(name) end
+    if not UI._current and isVis then UI.select(name) end
     return page
 end
 
@@ -807,9 +828,11 @@ function UI.onSea(fn)
 end
 
 function UI.setSea(sea)
-    if sea and sea ~= UI._currentSea then
-        UI._currentSea = sea
-        UI.refreshTabs()
+    if not sea then return end
+    local changed = (sea ~= UI._currentSea)
+    UI._currentSea = sea
+    UI.refreshTabs()
+    if changed then
         for _, fn in ipairs(UI._seaHooks) do pcall(fn, sea) end
     end
 end
@@ -940,7 +963,6 @@ function UI.toggle(page, title, desc, default, cb)
     return api
 end
 
--- Ô nhập số trực tiếp (thay thế hoàn toàn thanh kéo slider để nhập chuẩn xác như FPS, Speed, Tầm đánh...)
 function UI.numberInput(page, title, desc, min, max, default, cb)
     local f = rowBase(page, 38, title, desc, 84)
     local box = new("TextBox", {
@@ -983,7 +1005,6 @@ function UI.numberInput(page, title, desc, min, max, default, cb)
     return api
 end
 
--- Giữ alias UI.slider trỏ thẳng sang UI.numberInput để tương thích toàn bộ các module
 UI.slider = UI.numberInput
 
 function UI.dropdown(page, title, desc, options, cb)
@@ -4906,7 +4927,15 @@ end
 function M.openDealer(mirage)
     local targetDealer = mirage and "AdvancedFruitDealer" or dealerName()
     local ok, err = pcall(function()
-        require(RS.Controllers.UI.FruitShop):Open(targetDealer)
+        local ctrl = RS:FindFirstChild("Controllers")
+        local uiFolder = ctrl and ctrl:FindFirstChild("UI")
+        local shopMod = uiFolder and uiFolder:FindFirstChild("FruitShop")
+        local req = getfenv().require
+        if shopMod and req then
+            req(shopMod):Open(targetDealer)
+        else
+            error("FruitShop module not found")
+        end
     end)
     if not ok then
         local c = commF()
@@ -4938,7 +4967,17 @@ end
 function M.openAwakening()
     local c = commF()
     if c then pcall(function() c:InvokeServer("AwakeningChanger", "Check") end) end
-    local ok = pcall(function() require(RS.Controllers.UI.Awakening):Open() end)
+    local ok = pcall(function()
+        local ctrl = RS:FindFirstChild("Controllers")
+        local uiFolder = ctrl and ctrl:FindFirstChild("UI")
+        local awkMod = uiFolder and uiFolder:FindFirstChild("Awakening")
+        local req = getfenv().require
+        if awkMod and req then
+            req(awkMod):Open()
+        else
+            error("Awakening module not found")
+        end
+    end)
     if not ok then
         pcall(function()
             local main = LP.PlayerGui:FindFirstChild("Main")
@@ -5808,14 +5847,45 @@ return M
 end
 
 __MODULES["info"] = function()
--- Info & Status: Thông số người chơi + Bảng theo dõi trực tiếp Trạng thái Server (Moon, Mirage, Chalice, Elite, Cake Prince, Leviathan, Tyrant)
+-- Info & Status: Thông số người chơi + Nhận diện Sea + Bảng theo dõi trực tiếp Trạng thái Server (Moon, Mirage, Chalice, Elite, Cake Prince, Leviathan, Tyrant)
 local Players = game:GetService("Players")
 local Lighting = game:GetService("Lighting")
 local RS = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 local LP = Players.LocalPlayer
 
-local M = {}
+local function detectSea()
+    local pid = game.PlaceId
+    if pid == 2753915549 or pid == 85211729168715 then
+        return "Sea1", "Sea 1 (Old World)"
+    elseif pid == 4442272183 or pid == 79091703265657 then
+        return "Sea2", "Sea 2 (New World)"
+    elseif pid == 7449423635 or pid == 100117331123089 then
+        return "Sea3", "Sea 3 (Third Sea)"
+    end
+
+    -- Fallback dự phòng theo tên Map nếu PlaceId thay đổi
+    local map = Workspace:FindFirstChild("Map")
+    if map then
+        if map:FindFirstChild("TikiOutpost") or map:FindFirstChild("Turtle") or map:FindFirstChild("PortTown") then
+            return "Sea3", "Sea 3 (Third Sea)"
+        elseif map:FindFirstChild("Dressrosa") or map:FindFirstChild("GreenZone") or map:FindFirstChild("Cafe") then
+            return "Sea2", "Sea 2 (New World)"
+        end
+    end
+
+    return "Sea1", "Sea 1 (Old World)"
+end
+
+local initSea, initSeaLabel = detectSea()
+
+local M = {
+    sea = initSea,
+    seaLabel = initSeaLabel,
+    World1 = (initSea == "Sea1"),
+    World2 = (initSea == "Sea2"),
+    World3 = (initSea == "Sea3"),
+}
 
 local function commF(...)
     local r = RS:FindFirstChild("Remotes")
@@ -5848,16 +5918,30 @@ end
 function M.init(Core, UI)
     M._core = Core
 
+    -- Cập nhật và đồng bộ lại Sea cho toàn bộ Hub & UI
+    local sea, seaLabel = detectSea()
+    M.sea = sea
+    M.seaLabel = seaLabel
+    M.World1 = (sea == "Sea1")
+    M.World2 = (sea == "Sea2")
+    M.World3 = (sea == "Sea3")
+
+    if UI and UI.setSea then
+        UI.setSea(sea)
+    end
+
     local infoPage = UI.page("Info")
     local statusPage = UI.page("Status")
 
-    local stPlayer, stLevel, stBeli, stFrag, stRace, stFruit, stPlayersCount
+    local stPlayer, stSea, stLevel, stBeli, stFrag, stRace, stFruit, stPlayersCount
     if infoPage then
         UI.section(infoPage, "SCRIPT")
         local v1 = UI.stat(infoPage, "Phiên bản")
         v1.Text = "Zebis Hub v2.6 (Việt Hóa)"
         local v2 = UI.stat(infoPage, "Phím ẩn/hiện menu")
         v2.Text = "RightShift / Nút tròn nổi"
+        stSea = UI.stat(infoPage, "Vùng biển hiện tại")
+        stSea.Text = seaLabel
 
         UI.section(infoPage, "PLAYER")
         stPlayer = UI.stat(infoPage, "Tài khoản")
@@ -6010,6 +6094,10 @@ local TABS = {
 }
 for _, t in ipairs(TABS) do UI.addTab(t[1], t[2], t[3]) end
 
+-- Khởi tạo Info đầu tiên để nhận diện Sea (info.sea) & đồng bộ UI trước khi load Farm/Events/Fruits
+local Info = genv.__BF_INFO or __REQ("info")
+Info.init(Core, UI)
+
 local Teleport = genv.__BF_TELEPORT or __REQ("teleport")
 Core.register("teleport", Teleport)
 if Teleport.build then
@@ -6036,8 +6124,6 @@ local Events = genv.__BF_EVENTS or __REQ("events")
 Events.init(Core, UI)
 local Extras = genv.__BF_EXTRAS or __REQ("extras")
 Extras.init(Core, UI)
-local Info = genv.__BF_INFO or __REQ("info")
-Info.init(Core, UI)
 
 -- Hàm ép tắt toàn bộ chế độ tự động đánh/farm sau khi khôi phục config
 local function forceStopAllFarms()
