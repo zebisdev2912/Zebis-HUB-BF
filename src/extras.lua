@@ -1,111 +1,61 @@
--- Extras: Thức tỉnh Tộc V4 (Temple of Time / Trial / Cần gạt) & Triệu hồi/Săn Boss VIP
-local Players = game:GetService("Players")
+-- Extras: Sea 3 misc (Race V4, Cake Prince, Rip Indra).
 local RS = game:GetService("ReplicatedStorage")
-local Workspace = game:GetService("Workspace")
-local LP = Players.LocalPlayer
 
 local M = {}
-M._autoCakePrince = false
-M._autoRipIndra = false
-
-local function commF(...)
-    local r = RS:FindFirstChild("Remotes")
-    local cf = r and r:FindFirstChild("CommF_")
-    if cf then
-        return pcall(function(...) return cf:InvokeServer(...) end, ...)
-    end
+local function commF() local r = RS:FindFirstChild("Remotes"); return r and r:FindFirstChild("CommF_") end
+local function call(action, ...)
+    local c = commF(); if not c then return end
+    local args = table.pack(...)
+    local ok, res = pcall(function() return c:InvokeServer(action, table.unpack(args, 1, args.n)) end)
+    if M._core then M._core.info("Extras", action, "ok=" .. tostring(ok), tostring(res)) end
+    return ok, res
 end
 
-function M.stop()
-    M._autoCakePrince = false
-    M._autoRipIndra = false
-    local tp = M._core and M._core.modules.teleport
-    if tp and tp.stop then tp.stop() end
+local function farmBoss(name)
+    local farm = M._core and M._core.modules.farm
+    if not farm then return false end
+    for _, list in ipairs({ farm.bosses3 or {}, farm.bosses2 or {}, farm.bosses or {} }) do
+        for _, b in ipairs(list) do
+            if b.name == name then farm.selectedBoss = b; farm.setBossFarm(true); return true end
+        end
+    end
+    return false
 end
 
 function M.init(Core, UI)
-    M._core = Core
+    M._core, M._ui = Core, UI
+    local page = UI.page("Extras")
+    if not page then return M end
 
-    Core.spawn(function()
-        local tp = Core.modules.teleport
-        local combat = Core.modules.combat
-        while task.wait(0.25) do
-            -- 1. Auto Cake Prince / Dough King
-            if M._autoCakePrince then
-                commF("CakePrinceSpawner", true)
-                local enemies = Workspace:FindFirstChild("Enemies")
-                local boss = enemies and (enemies:FindFirstChild("Dough King") or enemies:FindFirstChild("Cake Prince"))
-                if boss then
-                    local bRoot = boss:FindFirstChild("HumanoidRootPart")
-                    if bRoot and tp then
-                        tp.to(bRoot.CFrame * CFrame.new(0, 18, 0))
-                        if combat then
-                            combat.buso()
-                            combat.attackOnce(boss)
-                        end
-                    end
-                elseif tp then
-                    tp.to(CFrame.new(-2151, 149, -12404))
-                end
-            end
-
-            -- 2. Auto Rip Indra
-            if M._autoRipIndra then
-                local enemies = Workspace:FindFirstChild("Enemies")
-                local boss = enemies and (enemies:FindFirstChild("rip_indra True Form") or enemies:FindFirstChild("rip_indra"))
-                if boss then
-                    local bRoot = boss:FindFirstChild("HumanoidRootPart")
-                    if bRoot and tp then
-                        tp.to(bRoot.CFrame * CFrame.new(0, 18, 0))
-                        if combat then
-                            combat.buso()
-                            combat.attackOnce(boss)
-                        end
-                    end
-                elseif tp then
-                    tp.to(CFrame.new(-5556, 314, -2988))
-                end
-            end
-        end
+    UI.section(page, "RACE V4")
+    UI.button(page, "Check V4 progress", "Show your Race V4 progress", function()
+        local ok, v = call("RaceV4Progress", "Check")
+        UI.notify(ok and ("V4 progress: " .. tostring(v)) or "Race remote error")
+    end)
+    UI.button(page, "V4 trial teleport", "Teleport to your Race V4 trial", function() call("RaceV4Progress", "Teleport") end)
+    UI.button(page, "Upgrade / Awaken race", "Buy the next race upgrade (V2/V3)", function()
+        call("UpgradeRace", "Buy", 2); UI.notify("Race upgrade requested")
+    end)
+    UI.button(page, "Reroll race", "Reroll your race (needs a reroll item)", function()
+        call("RerollRace"); UI.notify("Race reroll requested")
     end)
 
-    local p = UI.page("Extras")
-    if p then
-        UI.section(p, "RACE V4")
-        UI.button(p, "Check V4 progress", "Kiểm tra tiến độ thức tỉnh Tộc V4 (Ancient One)", function()
-            local ok, res = commF("UpgradeRace", "Check")
-            UI.notify("Trạng thái V4: " .. tostring(res))
-        end)
-        UI.button(p, "V4 trial teleport", "Dịch chuyển lên đỉnh Great Tree / Temple of Time", function()
-            commF("requestEntrance", Vector3.new(28286.35, 14895.30, 102.62))
-            UI.notify("Đã dịch chuyển tới Temple of Time!")
-        end)
-        UI.button(p, "Upgrade / Awaken race", "Nâng cấp bậc Tộc V4 với Ancient One", function()
-            commF("UpgradeRace", "Buy")
-            UI.notify("Đã gửi yêu cầu nâng cấp Tộc!")
-        end)
-        UI.button(p, "Reroll race", "Đổi ngẫu nhiên sang Tộc khác (3,000 Fragments)", function()
-            commF("BlackbeardReward", "Reroll", "2")
-        end)
-
-        UI.section(p, "SPECIAL BOSSES")
-        UI.button(p, "Spawn Cake Prince", "Mở cổng triệu hồi Cake Prince (cần đủ 500 quái)", function()
-            commF("CakePrinceSpawner", true)
-            UI.notify("Đã kích hoạt cổng Cake Prince!")
-        end)
-        UI.toggle(p, "Auto Cake Prince", "Tự mở cổng & hạ gục Cake Prince / Dough King", false, function(v)
-            M._autoCakePrince = v
-            if not v then M.stop() end
-        end)
-        UI.button(p, "Talk to Indra", "Bay tới bệ triệu hồi rip_indra (Castle on the Sea)", function()
-            local tp = Core.modules.teleport
-            if tp then tp.to(CFrame.new(-5556, 314, -2988)) end
-        end)
-        UI.toggle(p, "Auto Rip Indra", "Tự động bay tới & tiêu diệt rip_indra True Form", false, function(v)
-            M._autoRipIndra = v
-            if not v then M.stop() end
-        end)
-    end
+    UI.section(page, "SPECIAL BOSSES")
+    UI.button(page, "Spawn Cake Prince", "Summon the Cake Prince boss", function()
+        local ok = call("CakePrinceSpawner", true)
+        UI.notify(ok and "Cake Prince summoned" or "Cake Prince error")
+    end)
+    UI.toggle(page, "Auto Cake Prince", "Summon Cake Prince then farm it", false, function(s)
+        if s then call("CakePrinceSpawner", true); task.wait(0.5); if not farmBoss("Cake Prince") then UI.notify("Cake Prince not in boss list") end
+        else local farm = Core.modules.farm; if farm then farm.setBossFarm(false) end end
+    end)
+    UI.button(page, "Talk to Indra", "Trigger rip_indra (raid boss)", function()
+        call("IndraTalk"); UI.notify("Indra triggered")
+    end)
+    UI.toggle(page, "Auto Rip Indra", "Talk to Indra then farm rip_indra", false, function(s)
+        if s then call("IndraTalk"); task.wait(0.5); if not farmBoss("rip_indra") then UI.notify("rip_indra not in boss list") end
+        else local farm = Core.modules.farm; if farm then farm.setBossFarm(false) end end
+    end)
 
     Core.register("extras", M)
     return M
