@@ -1,5 +1,5 @@
 genv.__BF_FARM = (function()
--- Farm: Nâng cấp tự động trang bị vũ khí theo loại hoặc tên cụ thể + AlignPosition BringMobs + Auto Skills.
+-- Farm: Fix lỗi cắm đầu xuống nước, dừng ngay lập tức khi tắt farm, và thêm bộ chọn vũ khí trực tiếp trong menu.
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -13,9 +13,9 @@ M.config = {
     bring = true,
     bringDistance = 300,
     useSkillsInFarm = false,
-    equip = true,              -- Mặc định BẬT tự động cầm vũ khí
-    equipType = "Melee",       -- Loại vũ khí: Melee | Sword | Gun | Blox Fruit
-    equipExactName = "Auto (Theo loại)", -- Tên vũ khí cụ thể trong túi đồ
+    equip = true,
+    equipType = "Melee",
+    equipExactName = "Auto (Theo loại)",
     stat = "Melee", statAmount = 1,
 }
 M._mobName = nil
@@ -122,6 +122,7 @@ M.sea3 = {
     { id = "SubmergedQuest3",    tier = 2, level = 2700, mob = "Grand Devotee",         label = "Grand Devotee (Lv 2700)" },
 }
 M.spawns = {
+    ["Bandit"] = Vector3.new(1038.0, 20.0, 1550.0),
     ["Monkey"] = Vector3.new(-1866.3, 29.9, 21.6),
     ["Gorilla"] = Vector3.new(-1266.6, 14.5, -462.0),
     ["Pirate"] = Vector3.new(-981.0, 30.4, 3966.8),
@@ -131,6 +132,7 @@ M.spawns = {
     ["Snow Bandit"] = Vector3.new(1519.5, 78.0, -1510.9),
     ["Snowman"] = Vector3.new(1121.5, 98.2, -1669.0),
     ["Chief Petty Officer"] = Vector3.new(-4763.7, 13.4, 4288.8),
+    ["Vice Admiral"] = Vector3.new(-4980.0, 35.0, 4360.0),
     ["Sky Bandit"] = Vector3.new(-4973.7, 280.7, -1119.4),
     ["Dark Master"] = Vector3.new(-5283.2, 505.1, -221.0),
     ["Prisoner"] = Vector3.new(5278.6, 7.1, 391.6),
@@ -420,9 +422,6 @@ function M.warnEnemies(want)
     if M._core then M._core.warn("no '" .. want .. "' nearby; enemies:", table.concat(list, ", ")) end
 end
 
--- =========================================================================
--- HỆ THỐNG NHẬN DIỆN & TỰ ĐỘNG CẦM VŨ KHÍ (ĐÃ FIX LỖI & MỞ RỘNG)
--- =========================================================================
 local function isIgnoredTool(t)
     if not t then return true end
     local tip = tostring(t.ToolTip or "")
@@ -445,12 +444,10 @@ local function isKind(t, kind)
     if not t or not t:IsA("Tool") or isIgnoredTool(t) then return false end
     local tip = tostring(t.ToolTip or "")
 
-    -- Nếu khớp đúng tên vũ khí cụ thể đang chọn
     if kind and t.Name:lower() == tostring(kind):lower() then
         return true
     end
 
-    -- Phân loại theo nhóm vũ khí
     if kind == "Fruit" or kind == "Blox Fruit" then
         return isFruitTool(t)
     elseif kind == "Melee" then
@@ -464,7 +461,6 @@ local function isKind(t, kind)
     return tip == kind
 end
 
--- Quét toàn bộ vũ khí chiến đấu đang có trên người & trong túi đồ
 function M.getOwnedWeapons()
     local list = { "Auto (Theo loại)" }
     local seen = {}
@@ -486,7 +482,6 @@ function M.equipWeapon(kind)
     local hum = ch and ch:FindFirstChildOfClass("Humanoid")
     if not (ch and hum) then return false end
 
-    -- Ưu tiên tên vũ khí cụ thể nếu người dùng đã chọn trong dropdown "Chọn vũ khí cụ thể"
     local targetSpec = kind
     if not targetSpec then
         if M.config.equipExactName and M.config.equipExactName ~= "Auto (Theo loại)" then
@@ -496,11 +491,9 @@ function M.equipWeapon(kind)
         end
     end
 
-    -- Nếu đang cầm đúng món cần dùng thì giữ nguyên
     local eq = ch:FindFirstChildOfClass("Tool")
     if eq and isKind(eq, targetSpec) then return true end
 
-    -- Tìm trong Character hoặc Backpack để trang bị
     for _, pool in ipairs({ ch, LP:FindFirstChild("Backpack") }) do
         if pool then
             for _, t in ipairs(pool:GetChildren()) do
@@ -512,7 +505,6 @@ function M.equipWeapon(kind)
         end
     end
 
-    -- Fallback: nếu chọn theo tên cụ thể nhưng không tìm thấy (VD mới đổi trái/kiếm), tự chuyển về loại vũ khí
     if targetSpec ~= M.config.equipType and M.config.equipType then
         for _, pool in ipairs({ ch, LP:FindFirstChild("Backpack") }) do
             if pool then
@@ -554,9 +546,13 @@ function M.setStatAuto(on) M._statAuto = on; if on then loop("_statAuto", functi
 
 function M.setBerryFarm(on)
     M._berryOn = on and true or false
-    if not (M._berryOn and M._core) then return end
+    local tp = M._core and M._core.modules.teleport
+    if not M._berryOn then
+        if tp then tp.cancel() end
+        return
+    end
+    if not M._core then return end
     M._core.spawn(function()
-        local tp = M._core.modules.teleport
         while M._berryOn do
             local h = hrp()
             local bushes = CollectionService:GetTagged("BerryBush")
@@ -589,6 +585,7 @@ function M.setBerryFarm(on)
 end
 
 function M._farmStep(combat, teleport)
+    if not M._farmOn then return end
     local q = M.selected or M.bestForLevel()
     M._mobName = q.mob
     local key = q.id .. "#" .. q.tier
@@ -606,7 +603,6 @@ function M._farmStep(combat, teleport)
     end
     M._collecting = false
 
-    -- Luôn đảm bảo cầm sẵn vũ khí đã chọn ngay khi bắt đầu vòng lặp farm
     if M.config.equip then M.equipWeapon() end
 
     local list = M.aliveMobs(q.mob)
@@ -652,14 +648,22 @@ function M._farmStep(combat, teleport)
         if combat.config.targetPlayers then combat.attackPlayersInRange(combat.config.playerRange) end
         task.wait(M.config.attackInterval)
     else
+        M._target = nil
         local sp, h = M.getDynamicSpawn(q.mob), hrp()
         if sp and teleport and h then
             local dist = (h.Position - sp).Magnitude
             if dist > 150 then
                 teleport.go(sp + Vector3.new(0, M.config.heightOffset, 0))
-                task.wait(math.clamp(dist / ((teleport.config and teleport.config.speed) or 150), 0.3, 90) + 0.3)
+                local waitTime = math.clamp(dist / ((teleport.config and teleport.config.speed) or 250), 0.25, 30)
+                local elapsed = 0
+                -- Chia nhỏ thời gian chờ để nếu tắt Auto Farm giữa chừng sẽ thoát vòng lặp ngay lập tức
+                while M._farmOn and elapsed < waitTime do
+                    if M.nearestMob(q.mob) then break end
+                    task.wait(0.25)
+                    elapsed = elapsed + 0.25
+                end
             else
-                task.wait(1.0)
+                task.wait(0.5)
             end
         else
             M.warnEnemies(q.mob)
@@ -704,8 +708,16 @@ function M.startWatchdog()
 end
 
 function M.setFarm(on)
-    M._farmOn = on
-    if on then M._bossOn, M._nearestOn = false, false end
+    M._farmOn = on and true or false
+    local tp = M._core and M._core.modules.teleport
+    if on then
+        M._bossOn, M._nearestOn = false, false
+    else
+        -- FIX TẮT AUTO FARM VẪN CHẠY TIẾP: Hủy ngay tween bay & BodyVelocity
+        if tp then tp.cancel() end
+        M._target, M._collecting = nil, false
+        if M._bv then pcall(function() M._bv:Destroy() end); M._bv = nil end
+    end
     if not M._core then return end
     M._curKey, M._target, M._collecting, M._anchor = nil, nil, false, nil
     M._killCount, M._killReq, M._prevAlive = 0, 8, nil
@@ -724,9 +736,17 @@ function M.setFarm(on)
 end
 
 function M.setNearestFarm(on)
-    M._nearestOn = on
-    if on then M._farmOn, M._bossOn = false, false end
-    if not (on and M._core) then return end
+    M._nearestOn = on and true or false
+    local tp = M._core and M._core.modules.teleport
+    if on then
+        M._farmOn, M._bossOn = false, false
+    else
+        if tp then tp.cancel() end
+        M._target = nil
+        if M._bv then pcall(function() M._bv:Destroy() end); M._bv = nil end
+        return
+    end
+    if not M._core then return end
     M._mobName, M._anchor, M._target = nil, nil, nil
     M._bringPos = {}
     M._core.spawn(function()
@@ -747,6 +767,8 @@ function M.setNearestFarm(on)
                 if part and h then
                     if (part.Position - h.Position).Magnitude > M.config.hoverRange then
                         teleport.go(part.Position + Vector3.new(0, M.config.heightOffset, 0))
+                    else
+                        teleport.cancel()
                     end
                     if M.config.bring then M.bringMobsSmart(target, part.Position) end
                 end
@@ -763,9 +785,17 @@ function M.setNearestFarm(on)
 end
 
 function M.setBossFarm(on)
-    M._bossOn = on
-    if on then M._farmOn, M._nearestOn = false, false end
-    if not (on and M._core) then return end
+    M._bossOn = on and true or false
+    local tp = M._core and M._core.modules.teleport
+    if on then
+        M._farmOn, M._nearestOn = false, false
+    else
+        if tp then tp.cancel() end
+        M._target = nil
+        if M._bv then pcall(function() M._bv:Destroy() end); M._bv = nil end
+        return
+    end
+    if not M._core then return end
     M._target = nil
     M._core.spawn(function()
         local combat, teleport = M._core.modules.combat, M._core.modules.teleport
@@ -784,8 +814,12 @@ function M.setBossFarm(on)
                     M._target = target
                     local part = target:FindFirstChild("HumanoidRootPart") or target.PrimaryPart
                     local h = hrp()
-                    if part and h and teleport and (part.Position - h.Position).Magnitude > M.config.hoverRange then
-                        teleport.go(part.Position + Vector3.new(0, M.config.heightOffset, 0))
+                    if part and h and teleport then
+                        if (part.Position - h.Position).Magnitude > M.config.hoverRange then
+                            teleport.go(part.Position + Vector3.new(0, M.config.heightOffset, 0))
+                        else
+                            teleport.cancel()
+                        end
                     end
                     if combat then
                         combat.attackOnce(target)
@@ -796,7 +830,7 @@ function M.setBossFarm(on)
                 else
                     M._target = nil
                     if teleport and b.pos then teleport.go(b.pos + Vector3.new(0, M.config.heightOffset, 0)) end
-                    task.wait(2)
+                    task.wait(1.5)
                 end
             end
         end
@@ -827,6 +861,8 @@ end
 
 function M.stop()
     M._statAuto, M._farmOn, M._bossOn, M._nearestOn, M._berryOn = false, false, false, false, false
+    local tp = M._core and M._core.modules.teleport
+    if tp then tp.cancel() end
     if M._bv then pcall(function() M._bv:Destroy() end); M._bv = nil end
     local h = hrp()
     if h and h.Anchored then h.Anchored = false end
@@ -915,7 +951,7 @@ function M.init(Core, UI)
             if combat then combat.config.range = v end
         end)
 
-        -- PHẦN CHỌN VŨ KHÍ ĐỂ FARM (MỞ RỘNG)
+        -- PHẦN CHỌN VŨ KHÍ KHI FARM
         UI.section(page, "CHỌN VŨ KHÍ FARM")
         UI.dropdown(page, "Loại vũ khí", "Chọn nhóm: Melee, Sword, Gun hoặc Blox Fruit", { "Melee", "Sword", "Gun", "Blox Fruit" }, function(s)
             M.config.equipType = s
@@ -924,24 +960,28 @@ function M.init(Core, UI)
             M.equipWeapon(s)
         end)
 
-        local weaponBox = UI.textbox(page, "Nhập tên vũ khí cụ thể (để trống = theo loại)...")
-        UI.button(page, "Áp dụng tên vũ khí", "Cầm đúng vũ khí bạn vừa nhập (VD: Sharkman Karate, Cursed Dual Katana...)", function()
+        UI.dropdown(page, "Vũ khí trong túi", "Chọn nhanh vũ khí hiện có trong hành trang", M.getOwnedWeapons(), function(sel)
+            M.config.equipExactName = sel
+            syncEquipToggleUI(true)
+            if sel == "Auto (Theo loại)" then
+                M.equipWeapon(M.config.equipType)
+            else
+                M.equipWeapon(sel)
+            end
+        end)
+
+        local weaponBox = UI.textbox(page, "Hoặc nhập tên vũ khí cụ thể (VD: Sharkman Karate)...")
+        UI.button(page, "Áp dụng tên vũ khí", "Cầm đúng vũ khí vừa nhập hoặc cập nhật danh sách", function()
             local txt = weaponBox.Text:match("^%s*(.-)%s*$")
             if txt == "" then
                 M.config.equipExactName = "Auto (Theo loại)"
-                UI.notify("Đã chuyển về tự động chọn theo loại: " .. M.config.equipType)
+                UI.notify("Đang dùng chế độ tự động theo loại: " .. M.config.equipType)
             else
                 M.config.equipExactName = txt
                 syncEquipToggleUI(true)
                 local ok = M.equipWeapon(txt)
                 UI.notify(ok and ("Đã trang bị: " .. txt) or ("Không tìm thấy '" .. txt .. "' trong túi!"))
             end
-        end)
-
-        UI.button(page, "Cầm vũ khí ngay", "Trang bị vũ khí đang chọn lập tức", function()
-            syncEquipToggleUI(true)
-            local ok = M.equipWeapon()
-            if not ok then UI.notify("Không tìm thấy vũ khí phù hợp trong túi đồ!") end
         end)
 
         local eqToggle = UI.toggle(page, "Tự động cầm vũ khí", "Luôn giữ vũ khí đã chọn khi đang farm", M.config.equip, function(s)

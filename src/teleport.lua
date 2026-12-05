@@ -1,3 +1,4 @@
+genv.__BF_TELEPORT = (function()
 -- Teleport: CFrame-tween fly, island/boss lists per sea, waypoints, auto sea travel.
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
@@ -5,7 +6,7 @@ local RunService = game:GetService("RunService")
 local LP = Players.LocalPlayer
 
 local M = {}
-M.config = { speed = 250 }   -- studs/s; 250 suits the huge Sea 3 map. Drop to ~150 if anti-cheat kicks/loopbacks.
+M.config = { speed = 250 }
 M._tween = nil
 M._targetPos = nil
 M.waypoints = {}
@@ -110,10 +111,13 @@ function M.go(pos)
     local t = math.clamp(dist / math.max(M.config.speed, 1), 0.05, 90)
     M.cancel()
     M._targetPos = pos
-    -- Nâng cao độ ngay lập tức nếu nhân vật đang chìm dưới nước (Y < 8)
-    if hrp.Position.Y < 8 and pos.Y > 8 then
-        hrp.CFrame = CFrame.new(hrp.Position.X, math.max(pos.Y, 25), hrp.Position.Z)
+
+    -- FIX CẮM ĐẦU XUỐNG NƯỚC: Luôn nâng cao độ nhân vật lên trên mặt biển trước khi bay đường dài
+    local safeY = math.max(pos.Y, 35)
+    if hrp.Position.Y < safeY and dist > 60 then
+        hrp.CFrame = CFrame.new(hrp.Position.X, safeY, hrp.Position.Z)
     end
+
     local tw = TweenService:Create(hrp, TweenInfo.new(t, Enum.EasingStyle.Linear), { CFrame = CFrame.new(pos) })
     M._tween = tw
     tw.Completed:Connect(function()
@@ -137,7 +141,7 @@ end
 
 function M.setAutoSecondSea(on)
     M._seaOn = on
-    if not (on and M._core) then return end
+    if not (on and M._core) then M.cancel(); return end
     M._core.spawn(function()
         local function finish(msg)
             if msg and M._ui then M._ui.notify(msg) end
@@ -151,7 +155,7 @@ function M.setAutoSecondSea(on)
         end
         M.go(M.secondSea.captain + Vector3.new(0, 4, 0))
         for _ = 1, 80 do
-            if not M._seaOn then return end
+            if not M._seaOn then M.cancel(); return end
             local h = M.hrp()
             if h and (h.Position - M.secondSea.captain).Magnitude < 25 then break end
             task.wait(0.25)
@@ -170,7 +174,7 @@ end
 M.thirdSea = { level = 1500 }
 function M.setAutoThirdSea(on)
     M._sea3On = on
-    if not (on and M._core) then return end
+    if not (on and M._core) then M.cancel(); return end
     M._core.spawn(function()
         local function finish(msg)
             if msg and M._ui then M._ui.notify(msg) end
@@ -198,12 +202,21 @@ function M.stop() M.cancel(); M._seaOn, M._sea3On = false, false end
 function M.init(Core, UI)
     M._core, M._ui = Core, UI
 
-    -- During a tween: zero velocity + noclip. Never Anchor the char — BF then rejects every hit.
     Core.track(RunService.Heartbeat:Connect(function()
         if M._tween then
             local ch = LP.Character
             local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
-            if hrp then hrp.AssemblyLinearVelocity = Vector3.zero end
+            local hum = ch and ch:FindFirstChildOfClass("Humanoid")
+            if hrp then
+                hrp.AssemblyLinearVelocity = Vector3.zero
+                -- Giữ nhân vật không bị rơi xuống nước khi tween đang bay ngang biển
+                if M._targetPos and M._targetPos.Y > 8 and hrp.Position.Y < 8 then
+                    hrp.CFrame = CFrame.new(hrp.Position.X, math.max(M._targetPos.Y, 25), hrp.Position.Z)
+                end
+            end
+            if hum and hum:GetState() == Enum.HumanoidStateType.Swimming then
+                hum:ChangeState(Enum.HumanoidStateType.Freefall)
+            end
             if ch then
                 for _, part in ipairs(ch:GetDescendants()) do
                     if part:IsA("BasePart") and part.CanCollide then part.CanCollide = false end
@@ -292,3 +305,4 @@ function M.init(Core, UI)
 end
 
 return M
+end)()
