@@ -1,4 +1,4 @@
--- Teleport: CFrame-tween fly, anti-water dive, island/boss lists per sea, waypoints.
+-- Teleport: CFrame-tween fly, anti-water dive (supports deep underwater islands), island/boss lists per sea, live map scanner, waypoints.
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local RunService = game:GetService("RunService")
@@ -52,21 +52,23 @@ M.bosses2 = {
     { name = "rip_indra", pos = Vector3.new(-26952.3, 21.5, 329.4) },
 }
 M.islands3 = {
-    { name = "Port Town",              pos = Vector3.new(-610.4, 57.8, 6436.3) },
-    { name = "Dragon Dojo",            pos = Vector3.new(5704.4, 1168.1, 937.0) },
-    { name = "Castle on the Sea",      pos = Vector3.new(-5436.6, 815.6, -2701.7) },
-    { name = "Floating Turtle",        pos = Vector3.new(-12164.6, -548.9, -8454.9) },
-    { name = "Friendly Arena",         pos = Vector3.new(5012.8, 72.8, -1570.6) },
-    { name = "Great Tree",             pos = Vector3.new(3036.3, 815.6, -7149.9) },
-    { name = "Haunted Castle",         pos = Vector3.new(-9530.6, -132.9, 5763.1) },
-    { name = "Beautiful Pirate Domain",pos = Vector3.new(5366.6, 71.2, -225.9) },
-    { name = "Mansion",                pos = Vector3.new(-12547.7, 290.1, -7487.1) },
-    { name = "North Pole",             pos = Vector3.new(-1141.1, 57.8, -14480.7) },
-    { name = "Sea of Treats",          pos = Vector3.new(-1505.3, 57.8, -10724.1) },
-    { name = "Secret Temple",          pos = Vector3.new(5226.2, 63.5, 858.8) },
-    { name = "Tiki Outpost",           pos = Vector3.new(-16641.5, 213.3, 435.4) },
-    { name = "Heavenly Dimension",     pos = Vector3.new(-22709.6, 5259.0, 3886.6) },
-    { name = "Hell Dimension",         pos = Vector3.new(-22737.6, 5120.0, 2234.6) },
+    { name = "Port Town",               pos = Vector3.new(-610.4, 57.8, 6436.3) },
+    { name = "Dragon Dojo",             pos = Vector3.new(5704.4, 1168.1, 937.0) },
+    { name = "Castle on the Sea",       pos = Vector3.new(-5436.6, 815.6, -2701.7) },
+    { name = "Floating Turtle",         pos = Vector3.new(-12164.6, -548.9, -8454.9) },
+    { name = "Friendly Arena",          pos = Vector3.new(5012.8, 72.8, -1570.6) },
+    { name = "Great Tree",              pos = Vector3.new(3036.3, 815.6, -7149.9) },
+    { name = "Haunted Castle",          pos = Vector3.new(-9530.6, -132.9, 5763.1) },
+    { name = "Beautiful Pirate Domain", pos = Vector3.new(5366.6, 71.2, -225.9) },
+    { name = "Mansion",                 pos = Vector3.new(-12547.7, 290.1, -7487.1) },
+    { name = "North Pole",              pos = Vector3.new(-1141.1, 57.8, -14480.7) },
+    { name = "Sea of Treats",           pos = Vector3.new(-1505.3, 57.8, -10724.1) },
+    { name = "Secret Temple",           pos = Vector3.new(5226.2, 63.5, 858.8) },
+    { name = "Tiki Outpost",            pos = Vector3.new(-16641.5, 213.3, 435.4) },
+    { name = "Submerged Island",        pos = Vector3.new(10899.9, -2140.0, 9279.3) },
+    { name = "Submerged Temple (3000)", pos = Vector3.new(9559.2, -1990.0, 9798.7) },
+    { name = "Heavenly Dimension",      pos = Vector3.new(-22709.6, 5259.0, 3886.6) },
+    { name = "Hell Dimension",          pos = Vector3.new(-22737.6, 5120.0, 2234.6) },
 }
 M.bosses3 = {
     { name = "Kilo Admiral", pos = Vector3.new(2998.3, 508.8, -7344.3) },
@@ -74,6 +76,8 @@ M.bosses3 = {
     { name = "Longma", pos = Vector3.new(-10156.2, 337.8, -9445.9) },
     { name = "Cake Queen", pos = Vector3.new(-678.5, 381.9, -11114.3) },
     { name = "Cake Prince", pos = Vector3.new(-2089.9, 4536.9, -14800.0) },
+    { name = "Tyrant of the Skies", pos = Vector3.new(-16829.4, 210.0, 1753.4) },
+    { name = "Abyssal Leviathan", pos = Vector3.new(9559.2, -1990.0, 9798.7) },
 }
 M.bosses = {
     { name = "Chef", pos = Vector3.new(-1120.5, 54.7, 4121.2) },
@@ -87,6 +91,46 @@ M.bosses = {
     { name = "Cyborg", pos = Vector3.new(6252.4, 9.3, 4941.4) },
     { name = "Ice Admiral", pos = Vector3.new(1212.4, 20.4, -1429.6) },
 }
+
+-- Tự động quét toàn bộ đảo & khu vực thực tế từ map server hiện tại
+function M.scanDynamicLocations()
+    local found = {}
+    local seen = {}
+
+    local function addLoc(name, pos)
+        if not name or not pos or seen[name] then return end
+        seen[name] = true
+        found[#found + 1] = { name = name, pos = pos }
+    end
+
+    local wo = workspace:FindFirstChild("_WorldOrigin")
+    local locs = wo and wo:FindFirstChild("Locations")
+    if locs then
+        for _, obj in ipairs(locs:GetChildren()) do
+            if obj:IsA("BasePart") then
+                addLoc(obj.Name, obj.Position + Vector3.new(0, 12, 0))
+            elseif obj:IsA("Model") then
+                local ok, cf = pcall(function() return obj:GetPivot() end)
+                if ok and cf then addLoc(obj.Name, cf.Position + Vector3.new(0, 12, 0)) end
+            end
+        end
+    end
+
+    local mapFolder = workspace:FindFirstChild("Map")
+    if mapFolder then
+        for _, island in ipairs(mapFolder:GetChildren()) do
+            if island:IsA("Model") or island:IsA("Folder") then
+                local ok, cf = pcall(function() return island:GetPivot() end)
+                if ok and cf then
+                    addLoc("[Map] " .. island.Name, cf.Position + Vector3.new(0, 25, 0))
+                end
+            end
+        end
+    end
+
+    table.sort(found, function(a, b) return a.name < b.name end)
+    return found
+end
 
 function M.hrp() local ch = LP and LP.Character; return ch and ch:FindFirstChild("HumanoidRootPart") end
 
@@ -111,9 +155,10 @@ function M.go(pos)
     M.cancel()
     M._targetPos = pos
 
-    -- Nâng cao độ lên trên mặt nước trước khi bay ngang biển
-    local safeY = math.max(pos.Y, 35)
-    if hrp.Position.Y < safeY and dist > 60 then
+    -- Hỗ trợ cả đảo trên mặt biển lẫn khu vực ngầm sâu (Submerged Island Y < -200)
+    local isUnderground = (pos.Y < -200)
+    local safeY = isUnderground and pos.Y or math.max(pos.Y, 35)
+    if not isUnderground and hrp.Position.Y < safeY and dist > 60 then
         hrp.CFrame = CFrame.new(hrp.Position.X, safeY, hrp.Position.Z)
     end
 
@@ -267,6 +312,32 @@ function M.init(Core, UI)
         for s, g in pairs(groups) do
             for _, fr in ipairs(g) do fr.Visible = (s == sea) end
         end
+    end)
+
+    -- Mục tự động quét toàn bộ đảo & địa điểm mới nhất từ Map server
+    UI.section(page, "LIVE MAP LOCATIONS (AUTO-SCAN)")
+    local liveLocs = M.scanDynamicLocations()
+    local liveNames = {}
+    for _, loc in ipairs(liveLocs) do liveNames[#liveNames + 1] = loc.name end
+    if #liveNames == 0 then liveNames = { "(Bấm Quét lại bản đồ)" } end
+    local liveDD = UI.dropdown(page, "Đảo / Khu vực trên Map", "Tự động lấy tọa độ từ server hiện tại", liveNames, function(_) end)
+    UI.button(page, "Bay tới địa điểm đã quét", "Fly to selected live map location", function()
+        local sel = liveDD.Get()
+        for _, loc in ipairs(liveLocs) do
+            if loc.name == sel then
+                M.go(loc.pos)
+                return
+            end
+        end
+        UI.notify("Hãy bấm 'Quét lại bản đồ' trước!")
+    end)
+    UI.button(page, "Quét lại bản đồ (Sync Map)", "Cập nhật danh sách đảo mới nhất từ server", function()
+        liveLocs = M.scanDynamicLocations()
+        local updated = {}
+        for _, loc in ipairs(liveLocs) do updated[#updated + 1] = loc.name end
+        if #updated == 0 then updated = { "(Không tìm thấy địa điểm)" } end
+        if liveDD.SetItems then liveDD.SetItems(updated) end
+        UI.notify(("Đã quét được %d địa điểm trên bản đồ!"):format(#liveLocs))
     end)
 
     UI.section(page, "WAYPOINTS")

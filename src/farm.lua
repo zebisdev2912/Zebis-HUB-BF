@@ -1,4 +1,4 @@
--- Farm: Safe init (always OFF on script run), instant cancel on toggle OFF, anti-water dive.
+-- Farm: Safe init (always OFF on script run), instant cancel on toggle OFF, anti-water dive, Lv 1-3000 + Live Spawn Sync.
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -115,11 +115,17 @@ M.sea3 = {
     { id = "TikiQuest2",         tier = 2, level = 2525, mob = "Isle Champion",         label = "Isle Champion (Lv 2525)" },
     { id = "TikiQuest3",         tier = 1, level = 2550, mob = "Serpent Hunter",        label = "Serpent Hunter (Lv 2550)" },
     { id = "TikiQuest3",         tier = 2, level = 2575, mob = "Skull Slayer",          label = "Skull Slayer (Lv 2575)" },
+    -- Khu vực Submerged Island & Update mới nhất (Lv 2600 -> Max Lv 3000)
     { id = "SubmergedQuest1",    tier = 1, level = 2600, mob = "Reef Bandit",           label = "Reef Bandit (Lv 2600)" },
     { id = "SubmergedQuest1",    tier = 2, level = 2625, mob = "Coral Pirate",          label = "Coral Pirate (Lv 2625)" },
     { id = "SubmergedQuest2",    tier = 1, level = 2650, mob = "Sea Chanter",           label = "Sea Chanter (Lv 2650)" },
     { id = "SubmergedQuest2",    tier = 2, level = 2675, mob = "Ocean Prophet",         label = "Ocean Prophet (Lv 2675)" },
-    { id = "SubmergedQuest3",    tier = 2, level = 2700, mob = "Grand Devotee",         label = "Grand Devotee (Lv 2700)" },
+    { id = "SubmergedQuest3",    tier = 1, level = 2700, mob = "High Disciple",         label = "High Disciple (Lv 2700)" },
+    { id = "SubmergedQuest3",    tier = 2, level = 2725, mob = "Grand Devotee",         label = "Grand Devotee (Lv 2725)" },
+    { id = "SubmergedQuest4",    tier = 1, level = 2750, mob = "Abyssal Guard",         label = "Abyssal Guard (Lv 2750)" },
+    { id = "SubmergedQuest4",    tier = 2, level = 2800, mob = "Tidal Warden",          label = "Tidal Warden (Lv 2800)" },
+    { id = "SubmergedQuest5",    tier = 1, level = 2875, mob = "Deep Sea Zealot",       label = "Deep Sea Zealot (Lv 2875)" },
+    { id = "SubmergedQuest5",    tier = 2, level = 2950, mob = "Sunken Sovereign",      label = "Sunken Sovereign (Lv 2950)" },
 }
 M.spawns = {
     ["Bandit"] = Vector3.new(1038.0, 20.0, 1550.0),
@@ -203,11 +209,17 @@ M.spawns = {
     ["Isle Champion"] = Vector3.new(-16735.7, 23.3, 1110.6),
     ["Serpent Hunter"] = Vector3.new(-16536.0, 106.9, 1347.1),
     ["Skull Slayer"] = Vector3.new(-16829.4, 193.2, 1753.4),
+    -- Tọa độ khu vực Submerged Island & Update Lv 2600 -> 3000
     ["Reef Bandit"] = Vector3.new(10899.9, -2145.2, 9279.3),
     ["Coral Pirate"] = Vector3.new(10703.7, -2087.3, 9255.4),
     ["Sea Chanter"] = Vector3.new(10680.1, -2056.7, 9933.9),
     ["Ocean Prophet"] = Vector3.new(11129.8, -2007.8, 10051.5),
+    ["High Disciple"] = Vector3.new(9820.0, -2010.0, 9650.0),
     ["Grand Devotee"] = Vector3.new(9559.2, -1994.4, 9798.7),
+    ["Abyssal Guard"] = Vector3.new(10150.0, -2030.0, 9450.0),
+    ["Tidal Warden"] = Vector3.new(10420.0, -2060.0, 9680.0),
+    ["Deep Sea Zealot"] = Vector3.new(9710.0, -1985.0, 9920.0),
+    ["Sunken Sovereign"] = Vector3.new(9480.0, -1970.0, 10080.0),
 }
 M.kills = {
     Bandit = 5, Monkey = 6, Gorilla = 8, Pirate = 8, Brute = 8,
@@ -230,7 +242,9 @@ M.kills = {
     ["Head Baker"] = 8, ["Cocoa Warrior"] = 8, ["Chocolate Bar Battler"] = 8, ["Sweet Thief"] = 8,
     ["Candy Rebel"] = 8, ["Candy Pirate"] = 8, ["Snow Demon"] = 8, ["Isle Outlaw"] = 8, ["Island Boy"] = 8,
     ["Sun-kissed Warrior"] = 8, ["Isle Champion"] = 8, ["Serpent Hunter"] = 8, ["Skull Slayer"] = 8,
-    ["Reef Bandit"] = 8, ["Coral Pirate"] = 8, ["Sea Chanter"] = 8, ["Ocean Prophet"] = 8, ["Grand Devotee"] = 8,
+    ["Reef Bandit"] = 8, ["Coral Pirate"] = 8, ["Sea Chanter"] = 8, ["Ocean Prophet"] = 8,
+    ["High Disciple"] = 8, ["Grand Devotee"] = 8, ["Abyssal Guard"] = 8, ["Tidal Warden"] = 8,
+    ["Deep Sea Zealot"] = 8, ["Sunken Sovereign"] = 8,
 }
 
 M.bosses = {
@@ -258,6 +272,8 @@ M.bosses3 = {
     { name = "Longma", level = 2000, pos = Vector3.new(-10156.2, 337.8, -9445.9) },
     { name = "Cake Queen", level = 2175, pos = Vector3.new(-678.5, 381.9, -11114.3) },
     { name = "Cake Prince", level = 2200, pos = Vector3.new(-2089.9, 4536.9, -14800.0) },
+    { name = "Tyrant of the Skies", level = 2600, pos = Vector3.new(-16829.4, 210.0, 1753.4) },
+    { name = "Abyssal Leviathan", level = 2850, pos = Vector3.new(9559.2, -1990.0, 9798.7) },
 }
 M.sea3materials = {
     { mat = "Fish Tail",       mob = "Fishman Raider" },
@@ -265,6 +281,7 @@ M.sea3materials = {
     { mat = "Ectoplasm",       mob = "Reborn Skeleton" },
     { mat = "Dragon Scale",    mob = "Dragon Crew Warrior" },
     { mat = "Gunpowder",       mob = "Pirate Millionaire" },
+    { mat = "Abyssal Pearl",   mob = "Deep Sea Zealot" },
 }
 M.sea2materials = {
     { mat = "Scrap Metal",    mob = "Factory Staff" },
@@ -364,14 +381,43 @@ function M.bringMobsSmart(targetMob, anchorPos)
     end
 end
 
+-- Tự động quét toàn bộ tọa độ spawn thực tế từ server (EnemySpawns + Enemies đang hoạt động)
+function M.syncLiveSpawns()
+    local count = 0
+    local wo = workspace:FindFirstChild("_WorldOrigin")
+    local spawns = wo and wo:FindFirstChild("EnemySpawns")
+    if spawns then
+        for _, sp in ipairs(spawns:GetChildren()) do
+            local clean = sp.Name:gsub(" %[Lv%. %d+%]", ""):gsub(" %[Boss%]", ""):match("^%s*(.-)%s*$")
+            if clean and clean ~= "" then
+                M.spawns[clean] = sp.Position + Vector3.new(0, 15, 0)
+                count = count + 1
+            end
+        end
+    end
+    local enemies = workspace:FindFirstChild("Enemies")
+    if enemies then
+        for _, e in ipairs(enemies:GetChildren()) do
+            local root = e:FindFirstChild("HumanoidRootPart") or e.PrimaryPart
+            if root then
+                M.spawns[e.Name] = root.Position + Vector3.new(0, 15, 0)
+                count = count + 1
+            end
+        end
+    end
+    return count
+end
+
 function M.getDynamicSpawn(mobName)
     local wo = workspace:FindFirstChild("_WorldOrigin")
     local spawns = wo and wo:FindFirstChild("EnemySpawns")
     if spawns then
         for _, sp in ipairs(spawns:GetChildren()) do
-            local clean = sp.Name:gsub(" %[Lv%. %d+%]", ""):gsub(" %[Boss%]", "")
-            if clean:lower() == mobName:lower() then
-                return sp.Position + Vector3.new(0, 15, 0)
+            local clean = sp.Name:gsub(" %[Lv%. %d+%]", ""):gsub(" %[Boss%]", ""):match("^%s*(.-)%s*$")
+            if clean and clean:lower() == mobName:lower() then
+                local pos = sp.Position + Vector3.new(0, 15, 0)
+                M.spawns[mobName] = pos
+                return pos
             end
         end
     end
@@ -711,6 +757,7 @@ function M.setFarm(on)
     M._farmGen = (M._farmGen or 0) + 1
     if on then
         M._bossOn, M._nearestOn = false, false
+        M.syncLiveSpawns()
     else
         M._target, M._collecting = nil, false
         cleanupPhysics()
@@ -825,7 +872,8 @@ function M.setBossFarm(on)
                 else
                     M._target = nil
                     local tp = M._core and M._core.modules.teleport
-                    if tp and b.pos then tp.go(b.pos + Vector3.new(0, M.config.heightOffset, 0)) end
+                    local spPos = M.getDynamicSpawn(b.name) or b.pos
+                    if tp and spPos then tp.go(spPos + Vector3.new(0, M.config.heightOffset, 0)) end
                     task.wait(1.5)
                 end
             end
@@ -866,8 +914,8 @@ end
 
 function M.init(Core, UI)
     M._core, M._ui = Core, UI
-    -- Đảm bảo trạng thái farm luôn tắt khi khởi động script
     M.stop()
+    M.syncLiveSpawns()
 
     Core.track(RunService.Stepped:Connect(function()
         local farming = M._farmOn or M._bossOn or M._nearestOn
@@ -935,6 +983,10 @@ function M.init(Core, UI)
             if sel == "Auto (by level)" then M.selected = nil
             else for _, q in ipairs(mobs) do if q.label == sel then M.selected = q; break end end end
             M._curKey = nil
+        end)
+        UI.button(page, "Đồng bộ tọa độ quái mới (Auto-Sync)", "Quét trực tiếp tọa độ spawn từ server hiện tại", function()
+            local n = M.syncLiveSpawns()
+            UI.notify(("Đã cập nhật %d điểm spawn quái từ server!"):format(n))
         end)
         UI.slider(page, "Height offset", "Studs above the mob", 0, 40, M.config.heightOffset, function(v) M.config.heightOffset = v end)
         UI.toggle(page, "Bring mob", "Smoothly group mobs using AlignPosition physics", M.config.bring, function(s) M.config.bring = s end)
