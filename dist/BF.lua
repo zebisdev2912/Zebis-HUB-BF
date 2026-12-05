@@ -252,10 +252,10 @@ local function tween(obj, props, duration)
 end
 
 local VI = {
-    ["Info"]="Tổng quan", ["Farm"]="Cày cấp", ["Farm 2"]="Cày cấp 2", ["Farm 3"]="Cày cấp 3",
-    ["PVP"]="Chiến đấu", ["Teleport"]="Dịch chuyển", ["Sea"]="Di chuyển biển", ["Fruit"]="Trái ác quỷ",
-    ["Shop"]="Cửa hàng", ["Shop 2"]="Cửa hàng 2", ["Shop 3"]="Cửa hàng 3", ["Raids/Events"]="Raid & Sự kiện",
-    ["Extras"]="Tiện ích nâng cao", ["ESP"]="Định Vị", ["Player"]="Nhân vật", ["Config"]="Cấu hình", ["Logs"]="Nhật ký",
+    ["Info"]="Tổng quan", ["Farm"]="Farm Sea 1", ["Farm 2"]="Farm Sea 2", ["Farm 3"]="Farm Sea 3",
+    ["PVP"]="PVP", ["Teleport"]="Dịch chuyển", ["Sea"]="Di chuyển biển", ["Fruit"]="Trái ác quỷ",
+    ["Shop"]="Cửa hàng Sea 1", ["Shop 2"]="Cửa hàng Sea 2", ["Shop 3"]="Cửa hàng Sea 3", ["Raids/Events"]="Raid & Sự kiện",
+    ["Extras"]="Tiện ích nâng cao", ["ESP"]="Định Vị", ["Tối Ưu FPS"]="Tối Ưu FPS", ["Player"]="Nhân vật", ["Config"]="Cấu hình", ["Logs"]="Nhật ký",
     ["Search..."]="Tìm chức năng...", ["SCRIPT"]="THÔNG TIN SCRIPT", ["PLAYER"]="NGƯỜI CHƠI", ["LOADOUT"]="TRANG BỊ",
     ["MOBILITY"]="DI CHUYỂN", ["HAKI"]="HẢI QUÂN / HAKI", ["UTILITY"]="TIỆN ÍCH", ["AUTO RAID"]="TỰ ĐỘNG RAID",
     ["SEA EVENTS"]="SỰ KIỆN BIỂN", ["ELITE HUNTER"]="THỢ SĂN TINH ANH", ["LEVIATHAN"]="LEVIATHAN",
@@ -1060,7 +1060,7 @@ return M
 end)()
 
 genv.__BF_COMBAT = (function()
--- Combat: auto-attack, kill aura, aimbot, silent aim (from module.luau), bounty hunt.
+-- Combat: auto-attack, kill aura, aimbot, silent aim, bounty hunt.
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -1409,7 +1409,6 @@ function M.setAura(on)
     end
 end
 
--- UseSkills nâng cấp từ module.luau: kiểm tra MasteryRequirements trước khi bấm chiêu
 function M.useSkillsSmart(targetPos)
     local h = M.hrp()
     if targetPos and h and (targetPos - h.Position).Magnitude >= 60 then return end
@@ -1669,7 +1668,7 @@ return M
 end)()
 
 genv.__BF_FARM = (function()
--- Farm: Nâng cấp toàn diện từ module.luau (AlignPosition BringMobs, SimulationRadius, TweenBodyVelocity, Auto Skills theo Mastery, CollectionService Chests/Berries).
+-- Farm: AlignPosition BringMobs, SimulationRadius, TweenBodyVelocity, Auto Skills theo Mastery, CollectionService Chests/Berries.
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -1948,7 +1947,6 @@ M._killCount, M._killReq, M._prevAlive = 0, 8, nil
 local function commF() local r = RS:FindFirstChild("Remotes"); return r and r:FindFirstChild("CommF_") end
 local function hrp() local ch = LP.Character; return ch and ch:FindFirstChild("HumanoidRootPart") end
 
--- Nâng cấp từ module.luau: Mở rộng SimulationRadius để giữ quyền điều khiển vật lý quái khi gom
 local function claimSimulationRadius(rad)
     if (tick() - M._simTick) > 0 then
         M._simTick = tick() + 5
@@ -1957,7 +1955,6 @@ local function claimSimulationRadius(rad)
     end
 end
 
--- Nâng cấp từ module.luau: Gom quái bằng AlignPosition thay vì ép CFrame liên tục (mượt, không kẹt quái)
 local function attachAlignBring(mob, mobName, hum, root)
     if M._bringing[mob] then return end
     M._bringing[mob] = true
@@ -2018,7 +2015,6 @@ function M.bringMobsSmart(targetMob, anchorPos)
     end
 end
 
--- Lấy vị trí Spawn động từ _WorldOrigin.EnemySpawns (từ module.luau) kết hợp bảng tọa độ dự phòng
 function M.getDynamicSpawn(mobName)
     local wo = workspace:FindFirstChild("_WorldOrigin")
     local spawns = wo and wo:FindFirstChild("EnemySpawns")
@@ -2136,7 +2132,6 @@ end
 
 function M.setStatAuto(on) M._statAuto = on; if on then loop("_statAuto", function() M.addPoint() end, 1) end end
 
--- Chức năng mới từ module.luau: Tự động thu hoạch Berry (CollectionService BerryBush)
 function M.setBerryFarm(on)
     M._berryOn = on and true or false
     if not (M._berryOn and M._core) then return end
@@ -2401,7 +2396,6 @@ end
 function M.init(Core, UI)
     M._core, M._ui = Core, UI
 
-    -- Nâng cấp từ module.luau: TweenBodyVelocity giữ nhân vật lơ lửng ổn định và bật NoClip khi đang farm
     Core.track(RunService.Stepped:Connect(function()
         local farming = M._farmOn or M._bossOn or M._nearestOn
         local ch = LP.Character
@@ -2508,7 +2502,6 @@ function M.init(Core, UI)
     buildFarm(UI.page("Farm 2"), M.sea2, M.bosses2, false, M.sea2materials)
     buildFarm(UI.page("Farm 3"), M.sea3, M.bosses3, false, M.sea3materials)
 
-    -- Bổ sung nút Auto collect berries (từ module.luau) vào mục CHESTS & BERRIES ở Tab Farm
     local mp = UI.page("Farm")
     UI.section(mp, "CHESTS & BERRIES")
     UI.toggle(mp, "Auto collect berries", "Automatically harvest nearby BerryBushes", false, function(s) M.setBerryFarm(s) end)
@@ -2521,7 +2514,7 @@ return M
 end)()
 
 genv.__BF_PLAYER = (function()
--- Player: ESP, mobility, Haki keep-on, Anti-AFK, Anti-Staff Kick (from module.luau).
+-- Player: ESP, mobility, Haki keep-on, Anti-AFK, Anti-Staff Kick.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local RS = game:GetService("ReplicatedStorage")
@@ -3081,8 +3074,337 @@ end
 return M
 end)()
 
+genv.__BF_FPS = (function()
+-- FPS Optimizer: Xóa hiệu ứng, giảm đồ họa, tắt bóng, xóa xác quái, tối ưu nước, tắt render 3D, mở khóa FPS.
+local Lighting = game:GetService("Lighting")
+local RunService = game:GetService("RunService")
+local CollectionService = game:GetService("CollectionService")
+
+local M = {}
+M.config = {
+    removeEffects = false,
+    lowGraphics = false,
+    noShadows = false,
+    lowWater = false,
+    autoCleanMap = false,
+    disable3DRender = false,
+    fpsCap = 240,
+}
+
+M._conns = {}
+M._cleanRunning = false
+M._origLighting = {}
+
+local EFFECT_CLASSES = {
+    ParticleEmitter = true,
+    Trail = true,
+    Beam = true,
+    Fire = true,
+    Smoke = true,
+    Sparkles = true,
+    Explosion = true,
+}
+
+local POST_EFFECT_CLASSES = {
+    BloomEffect = true,
+    BlurEffect = true,
+    SunRaysEffect = true,
+    DepthOfFieldEffect = true,
+    ColorCorrectionEffect = true,
+}
+
+local function stripEffect(obj)
+    if not obj then return end
+    if EFFECT_CLASSES[obj.ClassName] then
+        pcall(function() obj.Enabled = false end)
+        pcall(function()
+            if obj:IsA("ParticleEmitter") then obj.Rate = 0 end
+        end)
+    elseif obj:IsA("Highlight") and obj.Name ~= "ZebisESP_HL" then
+        pcall(function() obj.Enabled = false end)
+    end
+end
+
+local function simplifyPart(obj)
+    if not obj then return end
+    if obj:IsA("BasePart") then
+        pcall(function()
+            obj.Material = Enum.Material.SmoothPlastic
+            obj.Reflectance = 0
+            obj.CastShadow = false
+        end)
+        if obj:IsA("MeshPart") then
+            pcall(function()
+                obj.TextureID = ""
+                obj.RenderFidelity = Enum.RenderFidelity.Performance
+            end)
+        elseif obj:IsA("UnionOperation") then
+            pcall(function()
+                obj.RenderFidelity = Enum.RenderFidelity.Performance
+            end)
+        end
+    elseif obj:IsA("Decal") or obj:IsA("Texture") or obj:IsA("SurfaceAppearance") then
+        pcall(function()
+            if obj:IsA("Decal") or obj:IsA("Texture") then
+                obj.Transparency = 1
+            else
+                obj:Destroy()
+            end
+        end)
+    elseif obj:IsA("ShirtGraphic") then
+        pcall(function() obj.Graphic = "" end)
+    end
+end
+
+function M.setRemoveEffects(on)
+    M.config.removeEffects = on and true or false
+    if M._conns.effects then
+        pcall(function() M._conns.effects:Disconnect() end)
+        M._conns.effects = nil
+    end
+    if not on then return end
+
+    for _, d in ipairs(workspace:GetDescendants()) do
+        stripEffect(d)
+    end
+    for _, d in ipairs(Lighting:GetDescendants()) do
+        if POST_EFFECT_CLASSES[d.ClassName] then
+            pcall(function() d.Enabled = false end)
+        end
+    end
+
+    M._conns.effects = workspace.DescendantAdded:Connect(function(d)
+        if M.config.removeEffects then
+            stripEffect(d)
+        end
+    end)
+    if M._core then M._core.track(M._conns.effects) end
+end
+
+function M.setLowGraphics(on)
+    M.config.lowGraphics = on and true or false
+    if M._conns.gfx then
+        pcall(function() M._conns.gfx:Disconnect() end)
+        M._conns.gfx = nil
+    end
+    if not on then return end
+
+    pcall(function()
+        settings().Rendering.QualityLevel = Enum.QualityLevel.Level01
+    end)
+
+    local terrain = workspace:FindFirstChildOfClass("Terrain")
+    if terrain then
+        pcall(function() terrain.Decoration = false end)
+    end
+
+    task.spawn(function()
+        local list = workspace:GetDescendants()
+        for i = 1, #list do
+            if not M.config.lowGraphics then break end
+            simplifyPart(list[i])
+            if i % 800 == 0 then task.wait() end
+        end
+    end)
+
+    M._conns.gfx = workspace.DescendantAdded:Connect(function(d)
+        if M.config.lowGraphics then
+            simplifyPart(d)
+        end
+    end)
+    if M._core then M._core.track(M._conns.gfx) end
+end
+
+function M.setNoShadows(on)
+    M.config.noShadows = on and true or false
+    if on then
+        if next(M._origLighting) == nil then
+            M._origLighting.GlobalShadows = Lighting.GlobalShadows
+            M._origLighting.FogEnd = Lighting.FogEnd
+            M._origLighting.Brightness = Lighting.Brightness
+        end
+        pcall(function()
+            Lighting.GlobalShadows = false
+            Lighting.FogEnd = 9e9
+            Lighting.ShadowSoftness = 0
+        end)
+        for _, d in ipairs(Lighting:GetChildren()) do
+            if POST_EFFECT_CLASSES[d.ClassName] or d:IsA("Atmosphere") or d:IsA("Sky") then
+                pcall(function()
+                    if d:IsA("PostEffect") then d.Enabled = false end
+                end)
+            end
+        end
+    else
+        if next(M._origLighting) ~= nil then
+            pcall(function()
+                Lighting.GlobalShadows = M._origLighting.GlobalShadows
+                Lighting.FogEnd = M._origLighting.FogEnd
+            end)
+        end
+    end
+end
+
+function M.setLowWater(on)
+    M.config.lowWater = on and true or false
+    local terrain = workspace:FindFirstChildOfClass("Terrain")
+    if not terrain then return end
+    if on then
+        pcall(function()
+            terrain.WaterWaveSize = 0
+            terrain.WaterWaveSpeed = 0
+            terrain.WaterReflectance = 0
+            terrain.WaterTransparency = 0
+            terrain.Decoration = false
+        end)
+    else
+        pcall(function()
+            terrain.WaterWaveSize = 0.15
+            terrain.WaterWaveSpeed = 10
+            terrain.WaterReflectance = 1
+            terrain.WaterTransparency = 0.3
+        end)
+    end
+end
+
+function M.cleanMapNow()
+    local removed = 0
+    local wo = workspace:FindFirstChild("_WorldOrigin")
+    if wo then
+        for _, folderName in ipairs({ "Debris", "Effects", "VFX", "Bullets" }) do
+            local f = wo:FindFirstChild(folderName)
+            if f then
+                for _, item in ipairs(f:GetChildren()) do
+                    pcall(function() item:Destroy(); removed = removed + 1 end)
+                end
+            end
+        end
+    end
+
+    for _, obj in ipairs(workspace:GetChildren()) do
+        if obj:IsA("Accessory") or obj:IsA("Hat") or obj.Name == "Debris" or obj.Name == "Effect" then
+            pcall(function() obj:Destroy(); removed = removed + 1 end)
+        end
+    end
+
+    local enemies = workspace:FindFirstChild("Enemies")
+    if enemies then
+        for _, m in ipairs(enemies:GetChildren()) do
+            local hum = m:FindFirstChildOfClass("Humanoid")
+            if hum and hum.Health <= 0 then
+                pcall(function() m:Destroy(); removed = removed + 1 end)
+            end
+        end
+    end
+
+    pcall(function() collectgarbage("collect") end)
+    return removed
+end
+
+function M.setAutoCleanMap(on)
+    M.config.autoCleanMap = on and true or false
+    if M._cleanRunning or not on or not M._core then return end
+    M._cleanRunning = true
+    M._core.spawn(function()
+        while M.config.autoCleanMap do
+            M.cleanMapNow()
+            task.wait(15)
+        end
+        M._cleanRunning = false
+    end)
+end
+
+function M.setDisable3DRender(on)
+    M.config.disable3DRender = on and true or false
+    pcall(function()
+        RunService:Set3dRenderingEnabled(not M.config.disable3DRender)
+    end)
+end
+
+function M.applyFpsCap(fps)
+    M.config.fpsCap = fps
+    local setcap = setfpscap or set_fps_cap
+    if setcap then
+        pcall(setcap, fps)
+    end
+end
+
+function M.boostAll()
+    if M._toggles.effects then M._toggles.effects.Set(true) else M.setRemoveEffects(true) end
+    if M._toggles.graphics then M._toggles.graphics.Set(true) else M.setLowGraphics(true) end
+    if M._toggles.shadows then M._toggles.shadows.Set(true) else M.setNoShadows(true) end
+    if M._toggles.water then M._toggles.water.Set(true) else M.setLowWater(true) end
+    if M._toggles.clean then M._toggles.clean.Set(true) else M.setAutoCleanMap(true) end
+    M.applyFpsCap(M.config.fpsCap)
+    local n = M.cleanMapNow()
+    if M._ui then
+        M._ui.notify(("Đã kích hoạt Boost FPS tối đa! (Dọn %d rác)"):format(n))
+    end
+end
+
+function M.stop()
+    M.config.removeEffects = false
+    M.config.lowGraphics = false
+    M.config.autoCleanMap = false
+    if M.config.disable3DRender then
+        M.setDisable3DRender(false)
+    end
+    for _, c in pairs(M._conns) do
+        pcall(function() c:Disconnect() end)
+    end
+    M._conns = {}
+end
+
+function M.init(Core, UI)
+    M._core, M._ui = Core, UI
+    M._toggles = {}
+
+    local page = UI.page("Tối Ưu FPS")
+    if not page then return M end
+
+    UI.section(page, "TỐI ƯU NHANH (ONE-CLICK)")
+    UI.button(page, "⚡ Kích hoạt Boost FPS Tối Đa", "Bật toàn bộ chế độ giảm lag, xóa hiệu ứng & dọn RAM", function()
+        M.boostAll()
+    end)
+    UI.button(page, "🧹 Dọn rác & Giải phóng RAM ngay", "Xóa xác quái chết, mảnh vỡ, hiệu ứng thừa trên map", function()
+        local n = M.cleanMapNow()
+        UI.notify(("Đã dọn sạch %d vật thể thừa & giải phóng RAM"):format(n))
+    end)
+
+    UI.section(page, "ĐỒ HỌA & HIỆU ỨNG")
+    M._toggles.effects = UI.toggle(page, "Xóa hiệu ứng chiêu thức (No VFX)", "Tắt Particle, Trail, Beam, lửa, khói, vụ nổ khi đánh", false, function(v)
+        M.setRemoveEffects(v)
+    end)
+    M._toggles.graphics = UI.toggle(page, "Giảm đồ họa siêu nhẹ (Potato Mode)", "Chuyển vật thể sang nhựa trơn, xóa Texture/Decal", false, function(v)
+        M.setLowGraphics(v)
+    end)
+    M._toggles.shadows = UI.toggle(page, "Tắt bóng đổ & Ánh sáng nặng", "Tắt GlobalShadows, Bloom, Blur, SunRays", false, function(v)
+        M.setNoShadows(v)
+    end)
+    M._toggles.water = UI.toggle(page, "Tối ưu nước & Địa hình", "Tắt sóng nước, phản chiếu mặt nước và cỏ", false, function(v)
+        M.setLowWater(v)
+    end)
+
+    UI.section(page, "TREO MÁY & HIỆU NĂNG")
+    M._toggles.clean = UI.toggle(page, "Tự động dọn rác map (15s)", "Định kỳ xóa xác quái và hiệu ứng tồn đọng", false, function(v)
+        M.setAutoCleanMap(v)
+    end)
+    M._toggles.render3d = UI.toggle(page, "Tắt Render 3D (Màn hình đen AFK)", "Giảm 90% tải GPU/CPU khi treo Auto Farm (vẫn hiện menu)", false, function(v)
+        M.setDisable3DRender(v)
+    end)
+    UI.slider(page, "Giới hạn FPS (Unlock FPS)", "Đặt mức FPS tối đa (cần Executor hỗ trợ setfpscap)", 30, 999, M.config.fpsCap, function(v)
+        M.applyFpsCap(v)
+    end)
+
+    Core.register("fps", M)
+    return M
+end
+
+return M
+end)()
+
 genv.__BF_FRUITS = (function()
--- Fruits: devil-fruit finder/teleport + real fruit name decoder (from module.luau) + gacha rolls.
+-- Fruits: devil-fruit finder/teleport + real fruit name decoder + gacha rolls.
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local CollectionService = game:GetService("CollectionService")
@@ -3100,7 +3422,6 @@ M.FRUITS = {
     "T-Rex", "Venom", "Yeti",
 }
 
--- Bảng giải mã MeshId trái ác quỷ từ module.luau
 local FRUIT_MESH_MAP = {
     ["rbxassetid://15124425041"] = "Rocket",
     ["rbxassetid://15123685330"] = "Spin",
@@ -3401,7 +3722,6 @@ function M.setCollect(on)
     end)
 end
 
--- Nâng cấp từ module.luau: Quét rương qua CollectionService "_ChestTagged" (bỏ qua rương IsDisabled)
 function M.chests()
     local t, seen = {}, {}
     for _, d in ipairs(CollectionService:GetTagged("_ChestTagged")) do
@@ -3517,7 +3837,7 @@ return M
 end)()
 
 genv.__BF_SHOP = (function()
--- Shop: per-sea dealers, auto-buy legendary swords, races & fragment rewards (from module.luau).
+-- Shop: per-sea dealers, auto-buy legendary swords, races & fragment rewards.
 local RS = game:GetService("ReplicatedStorage")
 
 local M = {}
@@ -3723,7 +4043,7 @@ return M
 end)()
 
 genv.__BF_EVENTS = (function()
--- Events: raid automation + sea events + Smart Low-Player Server Hop (from module.luau).
+-- Events: raid automation + sea events + Smart Low-Player Server Hop.
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local TPS = game:GetService("TeleportService")
@@ -3927,7 +4247,6 @@ function M.serverHop()
     pcall(function() TPS:Teleport(game.PlaceId, LP) end)
 end
 
--- Nâng cấp từ module.luau: Quét __ServerBrowser để tìm máy chủ ít người nhất
 function M.smartServerHop(maxPlayers)
     maxPlayers = maxPlayers or 6
     local browser = RS:FindFirstChild("__ServerBrowser")
@@ -4089,7 +4408,7 @@ local RS = game:GetService("ReplicatedStorage")
 local LP = Players.LocalPlayer
 
 local M = {}
-M.VERSION = "1.1.0"
+M.VERSION = "1.2.0"
 M._start = os.clock()
 M.sea = "Sea1"
 
@@ -4123,147 +4442,176 @@ end
 
 local function executorName()
     local ok, name, ver = pcall(function() return identifyexecutor() end)
-    if ok and name then return (ver and ver ~= "") and (tostring(name) .. " " .. tostring(ver)) or tostring(name) end
-    local ok2, n2 = pcall(function() return getexecutorname() end)
-    if ok2 and n2 then return tostring(n2) end
-    return "Unknown"
+    if ok and name then return (ver and ver ~= "") and (name .. " " .. ver) or name end
+    return "unknown"
+end
+
+function M.detectSea()
+    local c = RS:FindFirstChild("Remotes") and RS.Remotes:FindFirstChild("CommF_")
+    if c then
+        local ok, v = pcall(function() return c:InvokeServer("TravelZou", "Check") end)
+        if ok and v ~= nil then M.sea = "Sea3"; return M.sea end
+        local ok2, v2 = pcall(function() return c:InvokeServer("TravelDressrosa", "Check") end)
+        if ok2 and v2 ~= nil then M.sea = "Sea2"; return M.sea end
+    end
+    for _, o in ipairs(workspace:GetChildren()) do
+        if o.Name:find("Dressrosa") or o.Name == "Kingdom of Rose" then M.sea = "Sea2"; return M.sea end
+        if o.Name:find("Zou") or o.Name == "Port Town" or o.Name == "Floating Turtle" then M.sea = "Sea3"; return M.sea end
+    end
+    local pid = game.PlaceId
+    if pid == 4442272183 then M.sea = "Sea2"
+    elseif pid == 7449423635 then M.sea = "Sea3"
+    else M.sea = "Sea1" end
+    return M.sea
 end
 
 function M.init(Core, UI)
     M._core, M._ui = Core, UI
+    M.detectSea()
+    UI.setSea(M.sea)
+    M._running = true
     local page = UI.page("Info")
-    local v = {}
 
     UI.section(page, "SCRIPT")
-    v.sea = UI.stat(page, "Sea")
-    v.version = UI.stat(page, "Version")
-    v.executor = UI.stat(page, "Executor")
-    v.uptime = UI.stat(page, "Uptime")
+    local seaLbl = UI.stat(page, "Sea")
+    UI.stat(page, "Version").Text = M.VERSION
+    UI.stat(page, "Executor").Text = executorName()
+    local upLbl = UI.stat(page, "Uptime")
 
     UI.section(page, "PLAYER")
-    v.level = UI.stat(page, "Level")
-    v.beli = UI.stat(page, "Beli")
-    v.frag = UI.stat(page, "Fragments")
-    v.race = UI.stat(page, "Race")
+    local lvLbl = UI.stat(page, "Level")
+    local beliLbl = UI.stat(page, "Beli")
+    local fragLbl = UI.stat(page, "Fragments")
+    local raceLbl = UI.stat(page, "Race")
 
     UI.section(page, "LOADOUT")
-    v.fruit = UI.stat(page, "Fruit")
-    v.sword = UI.stat(page, "Sword")
-    v.gun = UI.stat(page, "Gun")
-    v.melee = UI.stat(page, "Melee")
+    local fruitLbl = UI.stat(page, "Fruit")
+    local swordLbl = UI.stat(page, "Sword")
+    local gunLbl = UI.stat(page, "Gun")
+    local meleeLbl = UI.stat(page, "Melee")
 
-    v.version.Text = M.VERSION
-    v.executor.Text = executorName()
+    local function refresh()
+        M.detectSea()
+        UI.setSea(M.sea)
+        seaLbl.Text = M.sea
+        upLbl.Text = uptime()
+        lvLbl.Text = tostring(dataVal("Level") or "?")
+        beliLbl.Text = comma(dataVal("Beli") or 0)
+        fragLbl.Text = comma(dataVal("Fragments") or 0)
+        raceLbl.Text = tostring(dataVal("Race") or "?")
+        local df = dataVal("DevilFruit")
+        fruitLbl.Text = (df and df ~= "") and tostring(df) or "None"
+        swordLbl.Text = equipped("Sword")
+        gunLbl.Text = equipped("Gun")
+        meleeLbl.Text = equipped("Melee")
+    end
+    refresh()
+    Core.spawn(function() while M._running do task.wait(2); pcall(refresh) end end)
 
-    Core.spawn(function()
-        while true do
-            local ok, sea = pcall(function() return require(RS.Util.Realm).getCurrentSeaAsync() end)
-            if ok and sea then M.sea = sea; UI.setSea(sea) end
-            v.sea.Text = M.sea
-            v.uptime.Text = uptime()
-            v.level.Text = tostring(dataVal("Level") or "?")
-            v.beli.Text = comma(dataVal("Beli") or 0)
-            v.frag.Text = comma(dataVal("Fragments") or 0)
-            v.race.Text = tostring(dataVal("Race") or "?")
-            v.fruit.Text = tostring(dataVal("DevilFruit") or "None")
-            v.sword.Text = equipped("Sword")
-            v.gun.Text = equipped("Gun")
-            v.melee.Text = equipped("Melee")
-            task.wait(2)
+    local logPage = UI.page("Logs")
+    local box = UI.output(logPage)
+    local function dump()
+        local out, n = {}, #Core.logs
+        for i = math.max(1, n - 18), n do
+            local e = Core.logs[i]
+            out[#out + 1] = ("%.1f %s: %s"):format(e.t, e.level, e.msg)
         end
-    end)
+        box.Text = table.concat(out, "\n")
+    end
+    UI.button(logPage, "Refresh", "Show the latest log lines", dump)
+    UI.button(logPage, "Clear", "Empty the log buffer", function() Core.logs = {}; box.Text = "" end)
 
     Core.register("info", M)
     return M
 end
 
+function M.stop() M._running = false end
+
 return M
 end)()
 
--- Entry point: wires Core + modules, builds the UI, restores the last saved config.
-local genv = (getgenv and getgenv()) or _G
+local Core = genv.__BF_CORE
+local UI = genv.__BF_UI
+local Teleport = genv.__BF_TELEPORT
+local Combat = genv.__BF_COMBAT
+local Farm = genv.__BF_FARM
+local Player = genv.__BF_PLAYER
+local ESP = genv.__BF_ESP
+local FPS = genv.__BF_FPS
+local Fruits = genv.__BF_FRUITS
+local Shop = genv.__BF_SHOP
+local Events = genv.__BF_EVENTS
+local Extras = genv.__BF_EXTRAS
+local Info = genv.__BF_INFO
 
-if genv.BF then genv.BF.unload() end
+local function try(label, fn, ...)
+    local ok, err = pcall(fn, ...)
+    if not ok then Core.warn(label .. ":", tostring(err)) end
+    return ok
+end
 
-local Core = genv.__BF_CORE or require(script.Parent.core)
-genv.BF = Core
+Core.configure({ prefix = "[BF]", verbose = true })
+Core.info("loading modules...")
 
-Core.configure({ verbose = true })
-Core.info("core loaded")
-
-local UI = genv.__BF_UI or require(script.Parent.ui)
-Core.register("ui", UI)
 UI.build(Core)
-local TABS = {
-    { "Info",     "Thông tin nhân vật và script" },
-    { "Farm",     "Tự làm nhiệm vụ và cày cấp", "Sea1" },
-    { "Farm 2",   "Tự làm nhiệm vụ và cày cấp", "Sea2" },
-    { "Farm 3",   "Tự làm nhiệm vụ và cày cấp", "Sea3" },
-    { "PVP",      "Chiến đấu và người chơi" },
-    { "Teleport", "Đảo và điểm dịch chuyển" },
-    { "Sea",      "Di chuyển giữa các biển", "Sea1,Sea2" },
-    { "Fruit",    "Tìm và quản lý trái ác quỷ" },
-    { "Shop",     "Mua vật phẩm Biển 1", "Sea1" },
-    { "Shop 2",   "Mua vật phẩm Biển 2", "Sea2" },
-    { "Shop 3",   "Mua vật phẩm Biển 3", "Sea3" },
-    { "Raids/Events", "Raid, sự kiện biển và Leviathan", "Sea2,Sea3" },
-    { "Extras",   "Tộc V4 và boss đặc biệt", "Sea3" },
-    { "ESP",      "Định vị người chơi, trái, rương, boss, đảo sự kiện" },
-    { "Player",   "Hiển thị và di chuyển" },
-    { "Config",   "Lưu và khôi phục cài đặt" },
-    { "Logs",     "Lịch sử hoạt động" },
-}
-for _, t in ipairs(TABS) do UI.addTab(t[1], t[2], t[3]) end
+Core.register("ui", UI)
 
-local Teleport = genv.__BF_TELEPORT or require(script.Parent.teleport)
-Teleport.init(Core, UI)
-local Combat = genv.__BF_COMBAT or require(script.Parent.combat)
-Combat.init(Core, UI)
-local Farm = genv.__BF_FARM or require(script.Parent.farm)
-Farm.init(Core, UI)
-local Player = genv.__BF_PLAYER or require(script.Parent.player)
-Player.init(Core, UI)
-local ESP = genv.__BF_ESP or require(script.Parent.esp)
-ESP.init(Core, UI)
-local Fruits = genv.__BF_FRUITS or require(script.Parent.fruits)
-Fruits.init(Core, UI)
-local Shop = genv.__BF_SHOP or require(script.Parent.shop)
-Shop.init(Core, UI)
-local Events = genv.__BF_EVENTS or require(script.Parent.events)
-Events.init(Core, UI)
-local Extras = genv.__BF_EXTRAS or require(script.Parent.extras)
-Extras.init(Core, UI)
-local Info = genv.__BF_INFO or require(script.Parent.info)
-Info.init(Core, UI)
+UI.addTab("Info", "Script & player status")
+UI.addTab("Farm", "Level, quests, bosses, stats", "Sea1")
+UI.addTab("Farm 2", "Second Sea quests, bosses & materials", "Sea2")
+UI.addTab("Farm 3", "Third Sea quests, bosses & materials", "Sea3")
+UI.addTab("PVP", "Combat, kill aura, aimbot & skills")
+UI.addTab("Teleport", "Fly to islands, bosses, waypoints")
+UI.addTab("Sea", "Travel between seas (Sea 2, Sea 3)")
+UI.addTab("Fruit", "Devil fruit ESP & teleport")
+UI.addTab("Shop", "Buy swords, guns, styles, haki", "Sea1")
+UI.addTab("Shop 2", "Second Sea dealers, legendary sword, ghoul", "Sea2")
+UI.addTab("Shop 3", "Third Sea fighting styles & accessories", "Sea3")
+UI.addTab("Raids/Events", "Auto raid, sea events, elite hunter", "Sea2,Sea3")
+UI.addTab("Extras", "Race V4, Cake Prince, Rip Indra", "Sea3")
+UI.addTab("ESP", "Định vị người chơi, trái ác quỷ, rương, boss, đảo")
+UI.addTab("Tối Ưu FPS", "Fix lag, giảm đồ họa, xóa hiệu ứng, boost FPS")
+UI.addTab("Player", "ESP, mobility, Haki, Anti-AFK")
+UI.addTab("Config", "Save and load settings")
+UI.addTab("Logs", "Recent log entries")
 
-do
-    local page = UI.page("Config")
-    local nameBox = UI.textbox(page, "Tên cấu hình...")
-    UI.button(page, "Lưu cấu hình", "Save current settings under this name", function()
-        local n = (nameBox.Text ~= "" and nameBox.Text) or "default"
-        UI.notify(Core.saveNamedConfig(n) and ("Saved: " .. n) or "Save failed (executor?)")
-    end)
-    UI.section(page, "TẢI CẤU HÌNH ĐÃ LƯU")
-    local saved = Core.listConfigs()
-    if #saved == 0 then saved = { "(type name above)" } end
-    local dd = UI.dropdown(page, "Đã lưu", "Cấu hình có sẵn khi khởi chạy", saved, function(_) end)
-    UI.button(page, "Tải cấu hình", "Load the name in the box, else the dropdown", function()
-        local n = (nameBox.Text ~= "" and nameBox.Text) or dd.Get()
-        UI.notify(Core.loadNamedConfig(n) and ("Loaded: " .. n) or "Not found: " .. tostring(n))
-    end)
-    UI.section(page, "Cấu hình gần nhất tự tải khi mở script")
-end
+try("info", Info.init, Core, UI)
+try("teleport", Teleport.init, Core, UI)
+try("combat", Combat.init, Core, UI)
+try("farm", Farm.init, Core, UI)
+try("player", Player.init, Core, UI)
+try("esp", ESP.init, Core, UI)
+try("fps", FPS.init, Core, UI)
+try("fruits", Fruits.init, Core, UI)
+try("shop", Shop.init, Core, UI)
+try("events", Events.init, Core, UI)
+try("extras", Extras.init, Core, UI)
 
-do
-    local page = UI.page("Logs")
-    local out
-    UI.button(page, "Làm mới", "Tải lại nhật ký hoạt động", function() out.Text = Core.dumpLogs() end)
-    UI.button(page, "Xóa nhật ký", "Xóa toàn bộ nhật ký", function() Core.logs = {}; out.Text = "" end)
-    out = UI.output(page)
-    out.Text = Core.dumpLogs()
-end
+local cfgPage = UI.page("Config")
+UI.button(cfgPage, "Save config", "Write current settings to " .. "BF_config.json", function()
+    local ok, err = Core.saveConfig()
+    UI.notify(ok and "Config saved" or ("Save failed: " .. tostring(err)))
+end)
+UI.button(cfgPage, "Load config", "Restore settings from " .. "BF_config.json", function()
+    local ok, err = Core.loadConfig()
+    UI.notify(ok and "Config loaded" or ("Load failed: " .. tostring(err)))
+end)
 
-if Core.loadLastConfig() then Core.info("last config restored") end
+UI.section(cfgPage, "PROFILES")
+local profName = UI.textbox(cfgPage, "Profile name (e.g. sea1, bounty)...")
+local profList = UI.dropdown(cfgPage, "Saved profiles", "Pick a saved profile", Core.listConfigs(), function(_) end)
+UI.button(cfgPage, "Save as profile", "Save under the typed name (remembered on reload)", function()
+    local n = profName.Text:gsub("[^%w_%-]", "")
+    if n == "" then UI.notify("Type a profile name first"); return end
+    local ok = Core.saveNamedConfig(n)
+    UI.notify(ok and ("Saved profile: " .. n) or "Save failed")
+end)
+UI.button(cfgPage, "Load selected profile", "Apply the chosen profile", function()
+    local n = profList.Get()
+    if not n or n == "-" then UI.notify("No profiles saved yet"); return end
+    local ok = Core.loadNamedConfig(n)
+    UI.notify(ok and ("Loaded: " .. n) or "Load failed")
+end)
+if Core.loadLastConfig() then Core.info("restored last profile") end
 
-Core.info("all modules loaded")
-return Core
+Core.info("ready —", 12, "modules loaded")
