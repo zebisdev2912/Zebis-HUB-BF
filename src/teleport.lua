@@ -1,5 +1,4 @@
-genv.__BF_TELEPORT = (function()
--- Teleport: CFrame-tween fly, island/boss lists per sea, waypoints, auto sea travel.
+-- Teleport: CFrame-tween fly, anti-water dive, island/boss lists per sea, waypoints.
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local RunService = game:GetService("RunService")
@@ -112,7 +111,7 @@ function M.go(pos)
     M.cancel()
     M._targetPos = pos
 
-    -- FIX CẮM ĐẦU XUỐNG NƯỚC: Luôn nâng cao độ nhân vật lên trên mặt biển trước khi bay đường dài
+    -- Nâng cao độ lên trên mặt nước trước khi bay ngang biển
     local safeY = math.max(pos.Y, 35)
     if hrp.Position.Y < safeY and dist > 60 then
         hrp.CFrame = CFrame.new(hrp.Position.X, safeY, hrp.Position.Z)
@@ -209,7 +208,6 @@ function M.init(Core, UI)
             local hum = ch and ch:FindFirstChildOfClass("Humanoid")
             if hrp then
                 hrp.AssemblyLinearVelocity = Vector3.zero
-                -- Giữ nhân vật không bị rơi xuống nước khi tween đang bay ngang biển
                 if M._targetPos and M._targetPos.Y > 8 and hrp.Position.Y < 8 then
                     hrp.CFrame = CFrame.new(hrp.Position.X, math.max(M._targetPos.Y, 25), hrp.Position.Z)
                 end
@@ -305,4 +303,3 @@ function M.init(Core, UI)
 end
 
 return M
-end)()

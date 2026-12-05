@@ -1,5 +1,4 @@
-genv.__BF_FARM = (function()
--- Farm: Fix lỗi cắm đầu xuống nước, dừng ngay lập tức khi tắt farm, và thêm bộ chọn vũ khí trực tiếp trong menu.
+-- Farm: Safe init (always OFF on script run), instant cancel on toggle OFF, anti-water dive.
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -26,6 +25,7 @@ M._bringing = {}
 M._bringPos = {}
 M._simTick = 0
 M._bv = nil
+M._farmGen = 0
 M.stats = { "Melee", "Defense", "Sword", "Gun", "Blox Fruit" }
 
 M.sea1 = {
@@ -282,6 +282,20 @@ M._killCount, M._killReq, M._prevAlive = 0, 8, nil
 local function commF() local r = RS:FindFirstChild("Remotes"); return r and r:FindFirstChild("CommF_") end
 local function hrp() local ch = LP.Character; return ch and ch:FindFirstChild("HumanoidRootPart") end
 
+local function cleanupPhysics()
+    local tp = M._core and M._core.modules.teleport
+    if tp then tp.cancel() end
+    if M._bv then pcall(function() M._bv:Destroy() end); M._bv = nil end
+    local ch = LP.Character
+    if ch then
+        for _, v in ipairs(ch:GetDescendants()) do
+            if v:IsA("BodyVelocity") and v.Name == "ZebisFarmBV" then
+                pcall(function() v:Destroy() end)
+            end
+        end
+    end
+end
+
 local function claimSimulationRadius(rad)
     if (tick() - M._simTick) > 0 then
         M._simTick = tick() + 5
@@ -443,21 +457,11 @@ end
 local function isKind(t, kind)
     if not t or not t:IsA("Tool") or isIgnoredTool(t) then return false end
     local tip = tostring(t.ToolTip or "")
-
-    if kind and t.Name:lower() == tostring(kind):lower() then
-        return true
-    end
-
-    if kind == "Fruit" or kind == "Blox Fruit" then
-        return isFruitTool(t)
-    elseif kind == "Melee" then
-        return tip == "Melee"
-    elseif kind == "Sword" then
-        return tip == "Sword"
-    elseif kind == "Gun" then
-        return tip == "Gun"
-    end
-
+    if kind and t.Name:lower() == tostring(kind):lower() then return true end
+    if kind == "Fruit" or kind == "Blox Fruit" then return isFruitTool(t)
+    elseif kind == "Melee" then return tip == "Melee"
+    elseif kind == "Sword" then return tip == "Sword"
+    elseif kind == "Gun" then return tip == "Gun" end
     return tip == kind
 end
 
@@ -517,7 +521,6 @@ function M.equipWeapon(kind)
             end
         end
     end
-
     return false
 end
 
@@ -546,11 +549,8 @@ function M.setStatAuto(on) M._statAuto = on; if on then loop("_statAuto", functi
 
 function M.setBerryFarm(on)
     M._berryOn = on and true or false
+    if not M._berryOn then cleanupPhysics(); return end
     local tp = M._core and M._core.modules.teleport
-    if not M._berryOn then
-        if tp then tp.cancel() end
-        return
-    end
     if not M._core then return end
     M._core.spawn(function()
         while M._berryOn do
@@ -656,7 +656,6 @@ function M._farmStep(combat, teleport)
                 teleport.go(sp + Vector3.new(0, M.config.heightOffset, 0))
                 local waitTime = math.clamp(dist / ((teleport.config and teleport.config.speed) or 250), 0.25, 30)
                 local elapsed = 0
-                -- Chia nhỏ thời gian chờ để nếu tắt Auto Farm giữa chừng sẽ thoát vòng lặp ngay lập tức
                 while M._farmOn and elapsed < waitTime do
                     if M.nearestMob(q.mob) then break end
                     task.wait(0.25)
@@ -709,14 +708,13 @@ end
 
 function M.setFarm(on)
     M._farmOn = on and true or false
-    local tp = M._core and M._core.modules.teleport
+    M._farmGen = (M._farmGen or 0) + 1
     if on then
         M._bossOn, M._nearestOn = false, false
     else
-        -- FIX TẮT AUTO FARM VẪN CHẠY TIẾP: Hủy ngay tween bay & BodyVelocity
-        if tp then tp.cancel() end
         M._target, M._collecting = nil, false
-        if M._bv then pcall(function() M._bv:Destroy() end); M._bv = nil end
+        cleanupPhysics()
+        return
     end
     if not M._core then return end
     M._curKey, M._target, M._collecting, M._anchor = nil, nil, false, nil
@@ -724,26 +722,23 @@ function M.setFarm(on)
     M._bringPos = {}
     M._fruitSkip = setmetatable({}, { __mode = "k" })
     M._fruitTries = setmetatable({}, { __mode = "k" })
-    if on and not M.selected and M._ui then M._ui.notify("Auto quest: " .. M.bestForLevel().label) end
-    if on then
-        if M.config.equip then M.equipWeapon() end
-        M._farmGen = (M._farmGen or 0) + 1
-        M._lastTick = os.clock()
-        M._runFarmLoop()
-        M.startWatchdog()
-    end
-    M._core.info("level farm", on and "ON" or "OFF")
+    if not M.selected and M._ui then M._ui.notify("Auto quest: " .. M.bestForLevel().label) end
+    if M.config.equip then M.equipWeapon() end
+    M._lastTick = os.clock()
+    M._runFarmLoop()
+    M.startWatchdog()
+    M._core.info("level farm ON")
 end
 
 function M.setNearestFarm(on)
     M._nearestOn = on and true or false
-    local tp = M._core and M._core.modules.teleport
+    M._farmGen = (M._farmGen or 0) + 1
+    local gen = M._farmGen
     if on then
         M._farmOn, M._bossOn = false, false
     else
-        if tp then tp.cancel() end
         M._target = nil
-        if M._bv then pcall(function() M._bv:Destroy() end); M._bv = nil end
+        cleanupPhysics()
         return
     end
     if not M._core then return end
@@ -757,7 +752,7 @@ function M.setNearestFarm(on)
                 if M._nearestOn and M.config.equip then M.equipWeapon() end
             end)
         end
-        while M._nearestOn do
+        while M._nearestOn and M._farmGen == gen do
             if M.config.equip then M.equipWeapon() end
             local target = combat and combat.nearest(1e9)
             if target and teleport and combat then
@@ -781,18 +776,18 @@ function M.setNearestFarm(on)
             task.wait(M.config.attackInterval)
         end
     end)
-    M._core.info("nearest farm", on and "ON" or "OFF")
+    M._core.info("nearest farm ON")
 end
 
 function M.setBossFarm(on)
     M._bossOn = on and true or false
-    local tp = M._core and M._core.modules.teleport
+    M._farmGen = (M._farmGen or 0) + 1
+    local gen = M._farmGen
     if on then
         M._farmOn, M._nearestOn = false, false
     else
-        if tp then tp.cancel() end
         M._target = nil
-        if M._bv then pcall(function() M._bv:Destroy() end); M._bv = nil end
+        cleanupPhysics()
         return
     end
     if not M._core then return end
@@ -805,7 +800,7 @@ function M.setBossFarm(on)
                 if M._bossOn and M.config.equip then M.equipWeapon() end
             end)
         end
-        while M._bossOn do
+        while M._bossOn and M._farmGen == gen do
             if M.config.equip then M.equipWeapon() end
             local b = M.selectedBoss
             if not b then task.wait(1) else
@@ -829,13 +824,14 @@ function M.setBossFarm(on)
                     task.wait(M.config.attackInterval)
                 else
                     M._target = nil
-                    if teleport and b.pos then teleport.go(b.pos + Vector3.new(0, M.config.heightOffset, 0)) end
+                    local tp = M._core and M._core.modules.teleport
+                    if tp and b.pos then tp.go(b.pos + Vector3.new(0, M.config.heightOffset, 0)) end
                     task.wait(1.5)
                 end
             end
         end
     end)
-    M._core.info("boss farm", on and ("ON " .. (M.selectedBoss and M.selectedBoss.name or "")) or "OFF")
+    M._core.info("boss farm ON")
 end
 
 local function entryByMob(list, mob)
@@ -861,15 +857,17 @@ end
 
 function M.stop()
     M._statAuto, M._farmOn, M._bossOn, M._nearestOn, M._berryOn = false, false, false, false, false
-    local tp = M._core and M._core.modules.teleport
-    if tp then tp.cancel() end
-    if M._bv then pcall(function() M._bv:Destroy() end); M._bv = nil end
+    M._farmGen = (M._farmGen or 0) + 1
+    M._target, M._collecting = nil, false
+    cleanupPhysics()
     local h = hrp()
     if h and h.Anchored then h.Anchored = false end
 end
 
 function M.init(Core, UI)
     M._core, M._ui = Core, UI
+    -- Đảm bảo trạng thái farm luôn tắt khi khởi động script
+    M.stop()
 
     Core.track(RunService.Stepped:Connect(function()
         local farming = M._farmOn or M._bossOn or M._nearestOn
@@ -951,7 +949,6 @@ function M.init(Core, UI)
             if combat then combat.config.range = v end
         end)
 
-        -- PHẦN CHỌN VŨ KHÍ KHI FARM
         UI.section(page, "CHỌN VŨ KHÍ FARM")
         UI.dropdown(page, "Loại vũ khí", "Chọn nhóm: Melee, Sword, Gun hoặc Blox Fruit", { "Melee", "Sword", "Gun", "Blox Fruit" }, function(s)
             M.config.equipType = s
@@ -971,7 +968,7 @@ function M.init(Core, UI)
         end)
 
         local weaponBox = UI.textbox(page, "Hoặc nhập tên vũ khí cụ thể (VD: Sharkman Karate)...")
-        UI.button(page, "Áp dụng tên vũ khí", "Cầm đúng vũ khí vừa nhập hoặc cập nhật danh sách", function()
+        UI.button(page, "Áp dụng tên vũ khí", "Cầm đúng vũ khí vừa nhập", function()
             local txt = weaponBox.Text:match("^%s*(.-)%s*$")
             if txt == "" then
                 M.config.equipExactName = "Auto (Theo loại)"
@@ -1033,4 +1030,3 @@ function M.init(Core, UI)
 end
 
 return M
-end)()
