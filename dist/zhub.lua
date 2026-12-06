@@ -1,84 +1,336 @@
 -- Z HUB local build
--- Z HUB local UI framework; no remote UI loader.
+-- Z HUB local UI framework; source-only edition.
+-- Fixes: complete dynamic page list, independent scrolling, responsive window,
+-- draggable header/logo, and GitHub-hosted logo.
 local ZHubUI={Options={}}
 local P=game:GetService("Players").LocalPlayer
 local TS=game:GetService("TweenService")
-local C={bg=Color3.fromRGB(13,17,22),panel=Color3.fromRGB(22,29,35),tile=Color3.fromRGB(30,39,46),green=Color3.fromRGB(87,220,135),white=Color3.fromRGB(235,243,238),muted=Color3.fromRGB(145,160,151)}
-local function obj(k,p,parent) local x=Instance.new(k); for a,b in pairs(p or {}) do pcall(function() x[a]=b end) end; x.Parent=parent; return x end
-local function round(x) obj("UICorner",{CornerRadius=UDim.new(0,8)},x) end
+local UIS=game:GetService("UserInputService")
+local C={
+ bg=Color3.fromRGB(13,17,22),panel=Color3.fromRGB(22,29,35),
+ tile=Color3.fromRGB(30,39,46),green=Color3.fromRGB(87,220,135),
+ white=Color3.fromRGB(235,243,238),muted=Color3.fromRGB(145,160,151),
+ active=Color3.fromRGB(39,67,52)
+}
+local LOGO_URL="https://raw.githubusercontent.com/zebisdev2912/Zebis-HUB-BF/main/logo.png"
+
+local function obj(k,p,parent)
+ local x=Instance.new(k)
+ for a,b in pairs(p or {}) do pcall(function() x[a]=b end) end
+ x.Parent=parent
+ return x
+end
+local function round(x,r)
+ obj("UICorner",{CornerRadius=UDim.new(0,r or 8)},x)
+end
 local function label(parent,txt,size,color,bold)
- return obj("TextLabel",{BackgroundTransparency=1,Text=tostring(txt or ""),Font=bold and Enum.Font.GothamBold or Enum.Font.Gotham,TextSize=size or 13,TextColor3=color or C.white,TextXAlignment=Enum.TextXAlignment.Left,Size=UDim2.new(1,-12,1,0),Position=UDim2.fromOffset(7,0)},parent)
+ return obj("TextLabel",{
+  BackgroundTransparency=1,Text=tostring(txt or ""),
+  Font=bold and Enum.Font.GothamBold or Enum.Font.Gotham,
+  TextSize=size or 13,TextColor3=color or C.white,
+  TextXAlignment=Enum.TextXAlignment.Left,
+  Size=UDim2.new(1,-12,1,0),Position=UDim2.fromOffset(7,0)
+ },parent)
 end
+
 function ZHubUI.CreateNoti(d)
- d=d or {}; local pg=P:FindFirstChildOfClass("PlayerGui"); if not pg then return end
- local f=obj("Frame",{Name="ZHubNotice",AnchorPoint=Vector2.new(1,0),Position=UDim2.new(1,-15,0,15),Size=UDim2.fromOffset(280,62),BackgroundColor3=C.panel,BorderSizePixel=0},pg); round(f)
+ d=d or {}
+ local pg=P:FindFirstChildOfClass("PlayerGui")
+ if not pg then return end
+ local f=obj("Frame",{
+  Name="ZHubNotice",AnchorPoint=Vector2.new(1,0),
+  Position=UDim2.new(1,-15,0,15),Size=UDim2.fromOffset(280,62),
+  BackgroundColor3=C.panel,BorderSizePixel=0
+ },pg)
+ round(f)
  label(f,d.Title or "Z HUB",14,C.green,true).Size=UDim2.new(1,-15,0,25)
- local l=label(f,d.Desc or "",11,C.white,false); l.Position=UDim2.fromOffset(7,27)
- task.delay(tonumber(d.ShowTime) or 3,function() if f.Parent then f:Destroy() end end)
+ local l=label(f,d.Desc or "",11,C.white,false)
+ l.Position=UDim2.fromOffset(7,27)
+ task.delay(tonumber(d.ShowTime) or 3,function()
+  if f.Parent then f:Destroy() end
+ end)
 end
+
 local function section(page,title)
  local s={Name=title}
- local h=obj("TextLabel",{Text=tostring(title),BackgroundTransparency=1,Font=Enum.Font.GothamBold,TextSize=13,TextColor3=C.green,TextXAlignment=Enum.TextXAlignment.Left,Size=UDim2.new(1,-5,0,24),LayoutOrder=page.order},page.body); page.order+=1
- local body=obj("Frame",{BackgroundTransparency=1,Size=UDim2.new(1,0,0,0),AutomaticSize=Enum.AutomaticSize.Y,LayoutOrder=page.order},page.body); page.order+=1
- obj("UIListLayout",{Padding=UDim.new(0,6)},body)
- local function row(title,height)
-  local r=obj("Frame",{BackgroundColor3=C.tile,BorderSizePixel=0,Size=UDim2.new(1,-5,0,height or 40)},body); round(r); return r
+ local h=obj("TextLabel",{
+  Text=tostring(title),BackgroundTransparency=1,
+  Font=Enum.Font.GothamBold,TextSize=13,TextColor3=C.green,
+  TextXAlignment=Enum.TextXAlignment.Left,
+  Size=UDim2.new(1,-5,0,24),LayoutOrder=page.order
+ },page.body)
+ page.order+=1
+ local body=obj("Frame",{
+  BackgroundTransparency=1,Size=UDim2.new(1,0,0,0),
+  AutomaticSize=Enum.AutomaticSize.Y,LayoutOrder=page.order
+ },page.body)
+ page.order+=1
+ obj("UIListLayout",{Padding=UDim.new(0,6),SortOrder=Enum.SortOrder.LayoutOrder},body)
+
+ local function row(titleText,height)
+  local r=obj("Frame",{
+   BackgroundColor3=C.tile,BorderSizePixel=0,
+   Size=UDim2.new(1,-5,0,height or 40)
+  },body)
+  round(r)
+  return r
  end
+
  function s.CreateToggle(cfg,cb)
-  cfg=cfg or {}; local title=cfg.Title or "Toggle"; local v=cfg.Default==true
-  local opt={Name=title,Value=v,Default=v,Type="toggle",Page_Name=page.Name,Section_Name=title}; ZHubUI.Options[title]=opt
-  local r=row(title); label(r,title,12,C.white,true)
-  local b=obj("TextButton",{Text=v and "ON" or "OFF",Font=Enum.Font.GothamBold,TextSize=10,TextColor3=C.bg,BackgroundColor3=v and C.green or C.muted,AnchorPoint=Vector2.new(1,.5),Position=UDim2.new(1,-8,.5,0),Size=UDim2.fromOffset(43,25)},r); round(b)
-  b.MouseButton1Click:Connect(function() v=not v; opt.Value=v; b.Text=v and "ON" or "OFF"; b.BackgroundColor3=v and C.green or C.muted; if cb then task.spawn(cb,v) end end); return opt
+  cfg=cfg or {}
+  local titleText=cfg.Title or "Toggle"
+  local v=cfg.Default==true
+  local opt={Name=titleText,Value=v,Default=v,Type="toggle",Page_Name=page.Name,Section_Name=title}
+  ZHubUI.Options[titleText]=opt
+  local r=row(titleText)
+  label(r,titleText,12,C.white,true)
+  local b=obj("TextButton",{
+   Text=v and "ON" or "OFF",Font=Enum.Font.GothamBold,TextSize=10,
+   TextColor3=C.bg,BackgroundColor3=v and C.green or C.muted,
+   AnchorPoint=Vector2.new(1,.5),Position=UDim2.new(1,-8,.5,0),
+   Size=UDim2.fromOffset(43,25)
+  },r)
+  round(b)
+  b.MouseButton1Click:Connect(function()
+   v=not v; opt.Value=v
+   b.Text=v and "ON" or "OFF"
+   b.BackgroundColor3=v and C.green or C.muted
+   if cb then task.spawn(cb,v) end
+  end)
+  return opt
  end
+
  function s.CreateButton(cfg,cb)
-  cfg=cfg or {}; local r=row(cfg.Title or "Button",38); label(r,cfg.Title or "Button",12,C.white,true)
-  local b=obj("TextButton",{Text="",BackgroundTransparency=1,Size=UDim2.fromScale(1,1)},r); b.MouseButton1Click:Connect(function() if cb then task.spawn(cb) end end); return r
- end
- function s.CreateLabel(cfg)
-  cfg=cfg or {}; local r=row(cfg.Title or "Label",30); local l=label(r,cfg.Title or "",11,C.muted,false)
-  local x={}; function x:SetText(v) l.Text=tostring(v) end; function x:SetValue(v) l.Text=tostring(v) end; return x
- end
- function s.CreateSlider(cfg,cb)
-  cfg=cfg or {}; local title=cfg.Title or "Slider"; local v=tonumber(cfg.Default) or tonumber(cfg.Min) or 0
-  local opt={Name=title,Value=v,Default=v,Type="slider"}; ZHubUI.Options[title]=opt
-  local r=row(title,44); local l=label(r,title.." : "..tostring(v),11,C.white,true)
-  local b=obj("TextButton",{Text="− / +",Font=Enum.Font.Gotham,TextSize=10,TextColor3=C.green,BackgroundTransparency=1,AnchorPoint=Vector2.new(1,.5),Position=UDim2.new(1,-5,.5,0),Size=UDim2.fromOffset(55,30)},r)
-  b.MouseButton1Click:Connect(function() v=math.min(tonumber(cfg.Max) or 100,v+1); opt.Value=v; l.Text=title.." : "..tostring(v); if cb then cb(v) end end); return opt
- end
- function s.CreateDropdown(cfg,cb)
-  cfg=cfg or {}; local title=cfg.Title or "Dropdown"; local list=cfg.List or {}; local v=cfg.Default
-  local opt={Name=title,Value=v,Default=v,Type="dropdown",List=list}; ZHubUI.Options[title]=opt
-  local r=row(title); local l=label(r,title.."  ▾",12,C.white,true)
+  cfg=cfg or {}
+  local r=row(cfg.Title or "Button",38)
+  label(r,cfg.Title or "Button",12,C.white,true)
   local b=obj("TextButton",{Text="",BackgroundTransparency=1,Size=UDim2.fromScale(1,1)},r)
-  b.MouseButton1Click:Connect(function() if type(list)=="table" and #list>0 then v=list[1]; opt.Value=v; l.Text=title.."  •  "..tostring(v); if cb then cb(v) end end end); return opt
+  b.MouseButton1Click:Connect(function() if cb then task.spawn(cb) end end)
+  return r
  end
+
+ function s.CreateLabel(cfg)
+  cfg=cfg or {}
+  local r=row(cfg.Title or "Label",30)
+  local l=label(r,cfg.Title or "",11,C.muted,false)
+  local x={}
+  function x:SetText(v) l.Text=tostring(v) end
+  function x:SetValue(v) l.Text=tostring(v) end
+  return x
+ end
+
+ function s.CreateSlider(cfg,cb)
+  cfg=cfg or {}
+  local titleText=cfg.Title or "Slider"
+  local min=tonumber(cfg.Min) or 0
+  local max=tonumber(cfg.Max) or 100
+  local v=math.clamp(tonumber(cfg.Default) or min,min,max)
+  local opt={Name=titleText,Value=v,Default=v,Type="slider",Page_Name=page.Name}
+  ZHubUI.Options[titleText]=opt
+  local r=row(titleText,44)
+  local l=label(r,titleText.." : "..tostring(v),11,C.white,true)
+  local b=obj("TextButton",{
+   Text="−  /  +",Font=Enum.Font.Gotham,TextSize=10,TextColor3=C.green,
+   BackgroundTransparency=1,AnchorPoint=Vector2.new(1,.5),
+   Position=UDim2.new(1,-5,.5,0),Size=UDim2.fromOffset(55,30)
+  },r)
+  b.MouseButton1Click:Connect(function()
+   v=(v>=max) and min or math.min(max,v+1)
+   opt.Value=v; l.Text=titleText.." : "..tostring(v)
+   if cb then cb(v) end
+  end)
+  return opt
+ end
+
+ function s.CreateDropdown(cfg,cb)
+  cfg=cfg or {}
+  local titleText=cfg.Title or "Dropdown"
+  local list=cfg.List or {}
+  local index=0
+  local v=cfg.Default
+  for i,item in ipairs(list) do if item==v then index=i break end end
+  local opt={Name=titleText,Value=v,Default=v,Type="dropdown",List=list,Page_Name=page.Name}
+  ZHubUI.Options[titleText]=opt
+  local r=row(titleText)
+  local l=label(r,titleText.."  •  "..tostring(v or "Select"),12,C.white,true)
+  local b=obj("TextButton",{Text="",BackgroundTransparency=1,Size=UDim2.fromScale(1,1)},r)
+  b.MouseButton1Click:Connect(function()
+   if type(list)=="table" and #list>0 then
+    index=index%#list+1; v=list[index]; opt.Value=v
+    l.Text=titleText.."  •  "..tostring(v)
+    if cb then cb(v) end
+   end
+  end)
+  return opt
+ end
+
  function s.CreateBox(cfg,cb)
-  cfg=cfg or {}; local r=row(cfg.Title or "Input",42); label(r,cfg.Title or "Input",10,C.muted,false)
-  local t=obj("TextBox",{Text=tostring(cfg.Default or ""),PlaceholderText=cfg.Placeholder or "Enter text",ClearTextOnFocus=false,Font=Enum.Font.Gotham,TextSize=11,TextColor3=C.white,BackgroundColor3=C.bg,Position=UDim2.new(.45,0,0,6),Size=UDim2.new(.53,-5,0,29)},r); round(t)
-  t.FocusLost:Connect(function() if cb then cb(t.Text) end end); return t
+  cfg=cfg or {}
+  local r=row(cfg.Title or "Input",42)
+  label(r,cfg.Title or "Input",10,C.muted,false)
+  local t=obj("TextBox",{
+   Text=tostring(cfg.Default or ""),PlaceholderText=cfg.Placeholder or "Enter text",
+   ClearTextOnFocus=false,Font=Enum.Font.Gotham,TextSize=11,
+   TextColor3=C.white,BackgroundColor3=C.bg,
+   Position=UDim2.new(.45,0,0,6),Size=UDim2.new(.53,-5,0,29)
+  },r)
+  round(t)
+  t.FocusLost:Connect(function() if cb then cb(t.Text) end end)
+  return t
  end
  return s
 end
+
 function ZHubUI.CreateMain(cfg)
- local pg=P:WaitForChild("PlayerGui"); local old=pg:FindFirstChild("Z_HUB"); if old then old:Destroy() end
- local gui=obj("ScreenGui",{Name="Z_HUB",ResetOnSpawn=false,ZIndexBehavior=Enum.ZIndexBehavior.Sibling},pg)
- local root=obj("Frame",{Size=UDim2.fromOffset(620,440),Position=UDim2.new(.5,-310,.5,-220),BackgroundColor3=C.bg,BorderSizePixel=0},gui); round(root)
- local top=obj("Frame",{Size=UDim2.new(1,0,0,52),BackgroundColor3=C.panel,BorderSizePixel=0},root); round(top)
- label(top,"Z  HUB  •  BLOX FRUITS",17,C.green,true).Position=UDim2.fromOffset(14,0)
- local close=obj("TextButton",{Text="×",Font=Enum.Font.GothamBold,TextSize=22,TextColor3=C.white,BackgroundTransparency=1,AnchorPoint=Vector2.new(1,.5),Position=UDim2.new(1,-10,.5,0),Size=UDim2.fromOffset(30,30)},top); close.MouseButton1Click:Connect(function() gui.Enabled=false end)
- local side=obj("ScrollingFrame",{Position=UDim2.fromOffset(9,61),Size=UDim2.fromOffset(148,370),BackgroundColor3=C.panel,BorderSizePixel=0,ScrollBarThickness=3,CanvasSize=UDim2.new()},root); round(side)
- obj("UIListLayout",{Padding=UDim.new(0,5)},side)
- local content=obj("ScrollingFrame",{Position=UDim2.fromOffset(166,61),Size=UDim2.new(1,-175,1,-70),BackgroundTransparency=1,BorderSizePixel=0,ScrollBarThickness=4,CanvasSize=UDim2.new()},root)
+ local pg=P:WaitForChild("PlayerGui")
+ local old=pg:FindFirstChild("Z_HUB")
+ if old then old:Destroy() end
+
+ local gui=obj("ScreenGui",{
+  Name="Z_HUB",ResetOnSpawn=false,
+  ZIndexBehavior=Enum.ZIndexBehavior.Sibling
+ },pg)
+
+ local root=obj("Frame",{
+  Size=UDim2.new(.92,0,.82,0),Position=UDim2.new(.5,0,.5,0),
+  AnchorPoint=Vector2.new(.5,.5),BackgroundColor3=C.bg,
+  BorderSizePixel=0,ClipsDescendants=true
+ },gui)
+ round(root,12)
+ obj("UISizeConstraint",{
+  MinSize=Vector2.new(320,260),MaxSize=Vector2.new(820,620)
+ },root)
+
+ local top=obj("Frame",{
+  Size=UDim2.new(1,0,0,56),BackgroundColor3=C.panel,
+  BorderSizePixel=0,Active=true
+ },root)
+ local logo=obj("ImageButton",{
+  Name="MovableLogo",BackgroundTransparency=1,
+  Image=LOGO_URL,ScaleType=Enum.ScaleType.Fit,
+  Position=UDim2.fromOffset(10,6),Size=UDim2.fromOffset(44,44),
+  AutoButtonColor=false,Active=true
+ },top)
+ local logoFallback=label(top,"Z",19,C.green,true)
+ logoFallback.Position=UDim2.fromOffset(17,0)
+ logoFallback.Size=UDim2.fromOffset(30,56)
+ logo:GetPropertyChangedSignal("IsLoaded"):Connect(function()
+  logoFallback.Visible=not logo.IsLoaded
+ end)
+ logoFallback.Visible=not logo.IsLoaded
+
+ local title=label(top,"Z HUB  •  BLOX FRUITS",16,C.green,true)
+ title.Position=UDim2.fromOffset(62,0)
+ title.Size=UDim2.new(1,-115,1,0)
+
+ local close=obj("TextButton",{
+  Text="×",Font=Enum.Font.GothamBold,TextSize=23,
+  TextColor3=C.white,BackgroundTransparency=1,
+  AnchorPoint=Vector2.new(1,.5),Position=UDim2.new(1,-8,.5,0),
+  Size=UDim2.fromOffset(32,32)
+ },top)
+ close.MouseButton1Click:Connect(function() gui.Enabled=false end)
+
+ -- Drag the window from the title bar or directly from the logo.
+ local dragging=false
+ local dragStart,startPos
+ local dragInput
+ local function updateDrag(input)
+  local delta=input.Position-dragStart
+  root.Position=UDim2.new(
+   startPos.X.Scale,startPos.X.Offset+delta.X,
+   startPos.Y.Scale,startPos.Y.Offset+delta.Y
+  )
+ end
+ local function beginDrag(input)
+  if input.UserInputType==Enum.UserInputType.MouseButton1
+   or input.UserInputType==Enum.UserInputType.Touch then
+   dragging=true; dragStart=input.Position; startPos=root.Position
+   input.Changed:Connect(function()
+    if input.UserInputState==Enum.UserInputState.End then dragging=false end
+   end)
+  end
+ end
+ top.InputBegan:Connect(beginDrag)
+ logo.InputBegan:Connect(beginDrag)
+ UIS.InputChanged:Connect(function(input)
+  if dragging and (input.UserInputType==Enum.UserInputType.MouseMovement
+   or input.UserInputType==Enum.UserInputType.Touch) then
+   dragInput=input; updateDrag(input)
+  end
+ end)
+
+ local side=obj("ScrollingFrame",{
+  Name="PageMenu",Position=UDim2.fromOffset(9,64),
+  Size=UDim2.new(0,148,1,-73),BackgroundColor3=C.panel,
+  BorderSizePixel=0,ScrollBarThickness=5,ScrollBarImageColor3=C.green,
+  CanvasSize=UDim2.new(0,0,0,0),AutomaticCanvasSize=Enum.AutomaticSize.Y,
+  ScrollingDirection=Enum.ScrollingDirection.Y,
+  ElasticBehavior=Enum.ElasticBehavior.WhenScrollable
+ },root)
+ round(side)
+ local sideLayout=obj("UIListLayout",{
+  Padding=UDim.new(0,5),SortOrder=Enum.SortOrder.LayoutOrder
+ },side)
+ obj("UIPadding",{PaddingTop=UDim.new(0,7),PaddingBottom=UDim.new(0,7),
+  PaddingLeft=UDim.new(0,5),PaddingRight=UDim.new(0,5)},side)
+
+ local content=obj("ScrollingFrame",{
+  Name="PageContent",Position=UDim2.new(0,166,0,64),
+  Size=UDim2.new(1,-175,1,-73),BackgroundTransparency=1,
+  BorderSizePixel=0,ScrollBarThickness=5,ScrollBarImageColor3=C.green,
+  CanvasSize=UDim2.new(0,0,0,0),AutomaticCanvasSize=Enum.AutomaticSize.Y,
+  ScrollingDirection=Enum.ScrollingDirection.Y,
+  ElasticBehavior=Enum.ElasticBehavior.WhenScrollable
+ },root)
+ local contentLayout=obj("UIListLayout",{
+  Padding=UDim.new(0,7),SortOrder=Enum.SortOrder.LayoutOrder
+ },content)
+ obj("UIPadding",{PaddingTop=UDim.new(0,2),PaddingBottom=UDim.new(0,8),
+  PaddingLeft=UDim.new(0,2),PaddingRight=UDim.new(0,5)},content)
+
  local main={Pages={}}
- function main.CreatePage(self,cfg)
-  if cfg==nil then cfg=self end
-  local name=type(cfg)=="table" and (cfg.Page_Name or cfg.Page_Title) or tostring(cfg)
-  local p={Name=name,order=1}; p.body=obj("Frame",{BackgroundTransparency=1,Size=UDim2.new(1,0,0,0),AutomaticSize=Enum.AutomaticSize.Y},content); obj("UIListLayout",{Padding=UDim.new(0,7)},p.body); p.body.Visible=#main.Pages==0
-  local b=obj("TextButton",{Text=name,Font=Enum.Font.GothamSemibold,TextSize=11,TextColor3=C.white,BackgroundColor3=C.tile,BorderSizePixel=0,Size=UDim2.new(1,-8,0,32)},side); round(b)
-  b.MouseButton1Click:Connect(function() for _,x in ipairs(main.Pages) do x.body.Visible=false end; p.body.Visible=true end)
+ local selected
+ function main.CreatePage(self,cfgPage)
+  if cfgPage==nil then cfgPage=self end
+  local name=type(cfgPage)=="table"
+   and (cfgPage.Page_Name or cfgPage.Page_Title) or tostring(cfgPage)
+  local p={Name=name,order=1}
+  p.body=obj("Frame",{
+   Name="Page_"..tostring(name),BackgroundTransparency=1,
+   Size=UDim2.new(1,0,0,0),AutomaticSize=Enum.AutomaticSize.Y,
+   Visible=false,LayoutOrder=#main.Pages+1
+  },content)
+  obj("UIListLayout",{
+   Padding=UDim.new(0,7),SortOrder=Enum.SortOrder.LayoutOrder
+  },p.body)
+
+  local b=obj("TextButton",{
+   Name="Menu_"..tostring(name),Text=tostring(name),
+   Font=Enum.Font.GothamSemibold,TextSize=11,TextWrapped=true,
+   TextColor3=C.white,BackgroundColor3=C.tile,BorderSizePixel=0,
+   Size=UDim2.new(1,0,0,34),AutoButtonColor=true,
+   LayoutOrder=#main.Pages+1
+  },side)
+  round(b,7)
+  b.MouseButton1Click:Connect(function()
+   for _,x in ipairs(main.Pages) do
+    x.body.Visible=false
+    x.button.BackgroundColor3=C.tile
+   end
+   p.body.Visible=true
+   b.BackgroundColor3=C.active
+   selected=p
+   content.CanvasPosition=Vector2.new(0,0)
+  end)
+  p.button=b
   function p.CreateSection(t) return section(p,t) end
-  table.insert(main.Pages,p); return p
+  table.insert(main.Pages,p)
+
+  if not selected then
+   selected=p;p.body.Visible=true;b.BackgroundColor3=C.active
+  end
+  return p
  end
  return main
 end
