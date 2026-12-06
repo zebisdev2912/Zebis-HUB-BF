@@ -6058,28 +6058,36 @@ return M
 end
 
 __MODULES["events"] = function()
--- Events: raid automation + sea events (Sea 2 / Sea 3) + Smart Server Hop & JobId Joiner.
+-- Events: Auto Raid (Auto Buy Chip, Boat Castle / CircleIsland Button, Island 1-5 Progression, Bring Mob) + Sea Events + Smart Server Hop & JobId Joiner
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
+local WS = game:GetService("Workspace")
 local TPS = game:GetService("TeleportService")
 local HttpService = game:GetService("HttpService")
 local LP = Players.LocalPlayer
 
 local M = {}
-M.config = { element = "Flame" }
-M._raidOn, M._inRaid, M._clearing = false, false, false
+M.config = {
+    element = "Flame",
+    bringMob = true,
+    autoLoadFruit = false,
+}
+M._raidOn = false
+M._inRaid = false
+M._clearing = false
 M._spamJobId = false
 M._targetJobId = ""
+M._lastButtonTick = 0
+M._waitGoRaid = false
+M._canBuyChip = true
+M._bringAnchor = nil
+M._bringTarget = nil
+M._lastBringTick = 0
 
 M.raidLoc = {
-    Sea2 = { tube = Vector3.new(-6546.1, 310.5, -4767.7), button = Vector3.new(-6530.7, 304.8, -4798.4) },
-    Sea3 = { tube = Vector3.new(-5010.1, 315.0, -2816.5), button = Vector3.new(-5010.1, 315.0, -2816.5) },
+    Sea2 = { approach = Vector3.new(-6546.1, 310.5, -4767.7) },
+    Sea3 = { approach = Vector3.new(-5500.0, 314.0, -2855.0) },
 }
-
-function M.currentRaidLoc()
-    local info = M._core and M._core.modules.info
-    return M.raidLoc[(info and info.sea) or "Sea2"] or M.raidLoc.Sea2
-end
 
 M.elements = {
     "Flame", "Ice", "Quake", "Dark", "Light", "Sand", "Magma", "Rumble", "Buddha", "Paw",
@@ -6118,9 +6126,24 @@ local function hrp()
     return ch and ch:FindFirstChild("HumanoidRootPart")
 end
 
-local function moveToPos(tp, pos)
-    if not tp then return end
-    if tp.go then tp.go(pos) elseif tp.to then tp.to(pos) end
+local function getSea()
+    local tp = M._core and M._core.modules and M._core.modules.teleport
+    if tp and tp.sea then
+        return tp.sea()
+    end
+    local info = M._core and M._core.modules and M._core.modules.info
+    return (info and info.sea) or "Sea2"
+end
+
+local function moveToCF(tp, cf)
+    if not tp or not cf then return end
+    if tp.flyTo then
+        tp.flyTo(cf)
+    elseif tp.go then
+        tp.go(cf)
+    elseif tp.to then
+        tp.to(cf)
+    end
 end
 
 local function stopMove(tp)
@@ -6144,11 +6167,15 @@ function M.raidHint()
     return ok and type(res) == "table" and res or nil
 end
 
+-- =========================================================================
+-- KIỂM TRA CHIP, TRÁI ÁC QUỶ & NÚT BẤM VÀO PHÒNG RAID
+-- =========================================================================
+
 local function isChip(t)
     return t:IsA("Tool") and (t.Name:find("Microchip") or tostring(t:GetAttribute("OriginalName") or ""):find("Microchip"))
 end
 
-local function chipTool()
+local function hasMicrochip()
     for _, pool in ipairs({ LP.Character, LP:FindFirstChild("Backpack") }) do
         if pool then
             for _, t in ipairs(pool:GetChildren()) do
@@ -6156,71 +6183,204 @@ local function chipTool()
             end
         end
     end
+    return nil
 end
 
-local function chipEquipped()
+local function equipChip()
     local ch = LP.Character
-    if ch then
-        for _, t in ipairs(ch:GetChildren()) do
-            if isChip(t) then return true end
+    local hum = ch and ch:FindFirstChildOfClass("Humanoid")
+    local chip = hasMicrochip()
+    if not (hum and chip) then return false end
+    if chip.Parent == ch then return true end
+    pcall(function() hum:EquipTool(chip) end)
+    if chip.Parent ~= ch then pcall(function() chip.Parent = ch end) end
+    return chip.Parent == ch
+end
+
+local function hasFruitInHandOrBag()
+    for _, pool in ipairs({ LP.Character, LP:FindFirstChild("Backpack") }) do
+        if pool then
+            for _, t in ipairs(pool:GetChildren()) do
+                if t:IsA("Tool") and (t.Name:find("Fruit") or tostring(t:GetAttribute("OriginalName") or ""):find("Fruit")) then
+                    return t
+                end
+            end
+        end
+    end
+    return nil
+end
+
+local function loadCheapFruitFromInventory()
+    local c = commF()
+    if not c then return false end
+    local ok, inv = pcall(function() return c:InvokeServer("getInventory") end)
+    if not (ok and type(inv) == "table") then return false end
+
+    local bestName, bestPrice = nil, math.huge
+    for _, item in ipairs(inv) do
+        if type(item) == "table" and item.Type == "Blox Fruit" and item.Name then
+            local val = tonumber(item.Value) or 0
+            -- Chỉ lấy trái rẻ (< 1.000.000 Beli) để tránh mất trái xịn
+            if val > 0 and val < 1000000 and val < bestPrice then
+                bestPrice = val
+                bestName = item.Name
+            end
+        end
+    end
+
+    if bestName then
+        pcall(function() c:InvokeServer("LoadFruit", bestName) end)
+        task.wait(0.4)
+        return hasFruitInHandOrBag() ~= nil
+    end
+    return false
+end
+
+local function getRaidButtonMain()
+    local map = WS:FindFirstChild("Map")
+    if not map then return nil end
+    local sea = getSea()
+    if sea == "Sea3" then
+        local bc = map:FindFirstChild("Boat Castle")
+        local rs2 = bc and bc:FindFirstChild("RaidSummon2")
+        local btn = rs2 and rs2:FindFirstChild("Button")
+        return btn and btn:FindFirstChild("Main")
+    else
+        local ci = map:FindFirstChild("CircleIsland")
+        local rs2 = ci and ci:FindFirstChild("RaidSummon2")
+        local btn = rs2 and rs2:FindFirstChild("Button")
+        return btn and btn:FindFirstChild("Main")
+    end
+end
+
+-- =========================================================================
+-- NHẬN DIỆN TRẠNG THÁI TRONG RAID, ĐẢO 1-5 & GOM QUÁI RAID
+-- =========================================================================
+
+local function isRaidTimerVisible()
+    local pg = LP:FindFirstChild("PlayerGui")
+    local main = pg and pg:FindFirstChild("Main")
+    local hud = main and main:FindFirstChild("TopHUDList")
+    local timer = hud and hud:FindFirstChild("RaidTimer")
+    return timer and timer.Visible or false
+end
+
+local function isInRaidArea()
+    local wo = WS:FindFirstChild("_WorldOrigin")
+    local locs = wo and wo:FindFirstChild("Locations")
+    local h = hrp()
+    if not (locs and h) then return false end
+    for _, loc in ipairs(locs:GetChildren()) do
+        if loc.Name:find("Island ") and (loc.Position - h.Position).Magnitude < 3000 then
+            return true
         end
     end
     return false
 end
 
-local function equipChip()
-    if chipEquipped() then return true end
-    local ch = LP.Character
-    local hum = ch and ch:FindFirstChildOfClass("Humanoid")
-    local chip = chipTool()
-    if not (hum and chip) then return false end
-    for _ = 1, 4 do
-        pcall(function() hum:EquipTool(chip) end)
-        if not chipEquipped() then pcall(function() chip.Parent = ch end) end
-        task.wait(0.15)
-        if chipEquipped() then return true end
-    end
-    return chipEquipped()
-end
-
-local function firePromptsNear(pos, radius)
-    local n = 0
-    for _, d in ipairs(workspace:GetDescendants()) do
-        if d:IsA("ProximityPrompt") then
-            local part = d.Parent
-            local pp = part and part:IsA("BasePart") and part.Position
-            if pp and (pp - pos).Magnitude <= (radius or 30) then
-                pcall(fireprompt, d)
-                n = n + 1
-            end
-        end
-    end
-    return n
-end
-
-local function triggerAround(pos, radius)
-    radius = radius or 30
+local function getLastRaidIsland()
+    local wo = WS:FindFirstChild("_WorldOrigin")
+    local locs = wo and wo:FindFirstChild("Locations")
     local h = hrp()
-    local n = 0
-    for _, d in ipairs(workspace:GetDescendants()) do
-        if d:IsA("ProximityPrompt") or d:IsA("ClickDetector") or d:IsA("TouchTransmitter") then
-            local part = d:FindFirstAncestorWhichIsA("BasePart") or (d.Parent and d.Parent:IsA("BasePart") and d.Parent)
-            if part and (part.Position - pos).Magnitude <= radius then
-                if d:IsA("ProximityPrompt") then
-                    pcall(fireprompt, d)
-                elseif d:IsA("ClickDetector") then
-                    pcall(fireclick, d)
-                elseif d:IsA("TouchTransmitter") and h then
-                    pcall(firetouch, part, h, 0)
-                    task.wait(0.05)
-                    pcall(firetouch, part, h, 1)
-                end
-                n = n + 1
+    if not (locs and h) then return nil end
+
+    local bestIdx, bestPart = 0, nil
+    for _, loc in ipairs(locs:GetChildren()) do
+        if loc.Name:find("Island ") and (loc.Position - h.Position).Magnitude < 3000 then
+            local idx = tonumber((loc.Name:gsub("Island ", ""))) or 0
+            if idx > bestIdx then
+                bestIdx = idx
+                bestPart = loc
             end
         end
     end
-    return n
+    return bestPart
 end
+
+local function isMobAlive(m)
+    if not m or not m.Parent then return false end
+    local hum = m:FindFirstChildOfClass("Humanoid")
+    local root = m:FindFirstChild("HumanoidRootPart")
+    return hum and root and hum.Health > 0
+end
+
+local function detectMobRaid()
+    local enemies = WS:FindFirstChild("Enemies")
+    local h = hrp()
+    if not (enemies and h) then return nil end
+
+    local bestMob, bestDist = nil, 450
+    for _, mob in ipairs(enemies:GetChildren()) do
+        if isMobAlive(mob) then
+            local d = (mob.HumanoidRootPart.Position - h.Position).Magnitude
+            if d <= bestDist then
+                bestDist = d
+                bestMob = mob
+            end
+        end
+    end
+    return bestMob
+end
+
+local function canNetworkOwn(part)
+    if not part then return false end
+    if isnetworkowner then
+        local ok, res = pcall(isnetworkowner, part)
+        if ok then return res end
+    end
+    return true
+end
+
+local function bringMobRaid(targetMob)
+    if not M.config.bringMob or not isMobAlive(targetMob) then return end
+    local h = hrp()
+    if not h then return end
+
+    if M._bringTarget ~= targetMob then
+        M._bringTarget = targetMob
+        M._bringAnchor = targetMob.HumanoidRootPart.CFrame
+    end
+
+    if tick() - M._lastBringTick < 0.12 then return end
+    if not M._bringAnchor or (h.Position - targetMob.HumanoidRootPart.Position).Magnitude > 65 then return end
+    if not canNetworkOwn(h) then return end
+
+    local enemies = WS:FindFirstChild("Enemies")
+    if not enemies then return end
+
+    M._lastBringTick = tick()
+    for _, mob in ipairs(enemies:GetChildren()) do
+        if mob ~= targetMob and mob.Name == targetMob.Name and not mob:FindFirstChild("Ignored") and isMobAlive(mob) then
+            local mRoot = mob.HumanoidRootPart
+            if (mRoot.Position - M._bringAnchor.Position).Magnitude <= 220 and canNetworkOwn(mRoot) then
+                mRoot.Size = Vector3.new(35, 35, 35)
+                mRoot.Transparency = 1
+                mRoot.CanCollide = false
+                mRoot.CFrame = M._bringAnchor * CFrame.new(0, math.random(0, 2), math.random(0, 2))
+
+                if not mob:FindFirstChild("ZebisAntiStuck") then
+                    local tag = Instance.new("BoolValue")
+                    tag.Name = "ZebisAntiStuck"
+                    tag.Parent = mob
+                    task.spawn(function()
+                        local oldHp = mob.Humanoid.Health
+                        task.wait(3.5)
+                        if isMobAlive(mob) and mob.Humanoid.Health == oldHp and not mob:FindFirstChild("Ignored") then
+                            mob.HumanoidRootPart.CFrame = mob.WorldPivot
+                            local ig = Instance.new("IntValue")
+                            ig.Name = "Ignored"
+                            ig.Parent = mob
+                        end
+                    end)
+                end
+            end
+        end
+    end
+end
+
+-- =========================================================================
+-- REMOTE & VÒNG LẶP AUTO RAID CHÍNH
+-- =========================================================================
 
 function M.raidCheck()
     local c = commF()
@@ -6233,6 +6393,7 @@ end
 function M.buyChip()
     local c = commF()
     if not c then return end
+    pcall(function() c:InvokeServer("RaidsNpc", "Check") end)
     local ok, v = pcall(function() return c:InvokeServer("RaidsNpc", "Select", M.config.element) end)
     if M._core then M._core.info("RaidsNpc Select", M.config.element, "ok=" .. tostring(ok), tostring(v)) end
     return v
@@ -6251,6 +6412,8 @@ function M.setAutoRaid(on)
     M._raidOn = on and true or false
     if not M._raidOn then
         M._raidClearInit = false
+        M._canBuyChip = true
+        M._waitGoRaid = false
         local combat = M._core and M._core.modules.combat
         local tp = M._core and M._core.modules.teleport
         setCombatAura(combat, false)
@@ -6259,61 +6422,144 @@ function M.setAutoRaid(on)
         M._status("Raid: idle")
         return
     end
+
     if not M._core then return end
+    M._canBuyChip = true
+
     M._core.spawn(function()
         local tp = M._core.modules.teleport
+        local combat = M._core.modules.combat
+
         while M._raidOn do
-            if M._inRaid then
-                setClearing(false)
-                local combat = M._core.modules.combat
-                if not M._raidClearInit then
-                    M._raidClearInit = true
-                    if combat and combat.setupHitId then combat.setupHitId() end
-                    setCombatAura(combat, true)
-                end
-                local target = combat and ((combat.nearestAny and combat.nearestAny(1e9)) or (combat.nearest and combat.nearest(1e9)))
-                if target and combat then
-                    local part = target:FindFirstChild("HumanoidRootPart") or target.PrimaryPart
-                    local h = hrp()
-                    if part and h and (part.Position - h.Position).Magnitude > 60 and tp then
-                        moveToPos(tp, part.Position + Vector3.new(0, 12, 0))
+            local ok, err = pcall(function()
+                local inRaid = isRaidTimerVisible() and isInRaidArea()
+                M._inRaid = inRaid
+
+                -- 1. ĐANG Ở TRONG PHÒNG RAID -> DỌN QUÁI & QUA ĐẢO 1 -> 5
+                if inRaid then
+                    M._waitGoRaid = true
+                    M._canBuyChip = true
+
+                    if not M._raidClearInit then
+                        M._raidClearInit = true
+                        if combat and combat.setupHitId then combat.setupHitId() end
+                        setCombatAura(combat, true)
                     end
-                    if combat.buso then combat.buso() end
-                    combat.attackOnce(target)
-                    M._status("Raid: đang dọn quái...")
-                else
-                    M._status("Raid: đang chờ đợt quái tiếp theo")
+
+                    local mob = detectMobRaid()
+                    if mob then
+                        M._status("Raid: đang đánh " .. mob.Name)
+                        if combat and combat.buso then combat.buso() end
+                        bringMobRaid(mob)
+
+                        local mobRoot = mob:FindFirstChild("HumanoidRootPart")
+                        if mobRoot then
+                            moveToCF(tp, mobRoot.CFrame * CFrame.new(0, 22, 0))
+                        end
+
+                        if combat and combat.attackOnce then
+                            combat.attackOnce(mob)
+                        end
+                    else
+                        -- Hết quái quanh đây -> Bay tới đảo tiếp theo (Island 1 -> Island 5)
+                        local nextIsland = getLastRaidIsland()
+                        if nextIsland then
+                            M._status("Raid: di chuyển tới " .. nextIsland.Name)
+                            if nextIsland.Name == "Island 2" and M.config.element == "Phoenix" then
+                                moveToCF(tp, nextIsland.CFrame * CFrame.new(300, 60, 0))
+                            else
+                                moveToCF(tp, nextIsland.CFrame * CFrame.new(0, 60, 0))
+                            end
+                        else
+                            M._status("Raid: đang chờ đảo/quái spawn...")
+                        end
+                    end
+                    task.wait(0.12)
+                    return
                 end
-                task.wait(0.35)
-            else
-                setClearing(false)
-                if not chipTool() then
-                    M.buyChip()
-                    task.wait(0.8)
+
+                -- 2. CHƯA VÀO PHÒNG RAID
+                M._raidClearInit = false
+                setCombatAura(combat, false)
+
+                if tick() - M._lastButtonTick < 5 then
+                    M._status("Raid: đang chờ dịch chuyển vào phòng...")
+                    task.wait(0.25)
+                    return
                 end
-                if not M._raidOn then break end
-                local eq = equipChip()
-                if not eq then
-                    M._status("Raid: thiếu Microchip — hãy mua/cầm chip")
-                    if M._core then M._core.warn("auto raid: chip not equipped (found=" .. tostring(chipTool() ~= nil) .. ")") end
-                    task.wait(1.5)
-                else
-                    local loc = M.currentRaidLoc()
-                    if tp then moveToPos(tp, loc.tube + Vector3.new(0, 3, 0)) end
-                    task.wait(1.6)
-                    if not M._raidOn then break end
+
+                local btnMain = getRaidButtonMain()
+                if not btnMain then
+                    local sea = getSea()
+                    local approachPos = (M.raidLoc[sea] or M.raidLoc.Sea2).approach
+                    M._status("Raid: đang bay tới khu vực Raid (" .. sea .. ")...")
+                    moveToCF(tp, CFrame.new(approachPos))
+                    task.wait(0.5)
+                    return
+                end
+
+                -- 3. ĐÃ CÓ MICROCHIP -> BAY TỚI NÚT VÀ BẤM VÀO PHÒNG
+                local chip = hasMicrochip()
+                if chip then
+                    if M._waitGoRaid then
+                        M._status("Raid: chuẩn bị vào lượt mới (5s)...")
+                        task.wait(5)
+                        M._waitGoRaid = false
+                    end
+
+                    M._canBuyChip = false
                     equipChip()
-                    local n = triggerAround(loc.button, 60)
-                    M._status(("Raid: đang bấm nút vào phòng... chip=%s fired=%d"):format(tostring(chipEquipped()), n))
-                    if M._core then M._core.info("auto raid", "tube button", "chip=" .. tostring(chipEquipped()), "n=" .. n) end
-                    task.wait(2.5)
+
+                    local h = hrp()
+                    if h and (btnMain.Position - h.Position).Magnitude > 25 then
+                        M._status("Raid: đang bay tới nút khởi động...")
+                        moveToCF(tp, btnMain.CFrame * CFrame.new(0, 5, 0))
+                        task.wait(0.4)
+                        return
+                    end
+
+                    stopMove(tp)
+                    local cd = btnMain:FindFirstChildOfClass("ClickDetector")
+                    if cd then
+                        pcall(fireclick, cd)
+                    end
+                    M._lastButtonTick = tick()
+                    M._status("Raid: đã bấm nút vào phòng!")
+                    task.wait(0.8)
+                    return
                 end
+
+                -- 4. CHƯA CÓ CHIP -> TỰ MUA CHIP (Lv >= 1100)
+                if M._canBuyChip and LP.Data.Level.Value >= 1100 then
+                    if M.config.autoLoadFruit and not hasFruitInHandOrBag() then
+                        M._status("Raid: đang lấy trái rẻ từ kho để đổi chip...")
+                        loadCheapFruitFromInventory()
+                    end
+
+                    M._status("Raid: đang mua chip " .. M.config.element .. "...")
+                    M.buyChip()
+                    task.wait(1.0)
+                else
+                    M._status("Raid: cần Lv.1100+ hoặc thiếu điều kiện mua chip")
+                    task.wait(1.5)
+                end
+            end)
+
+            if not ok and M._core then
+                M._core.warn("AutoRaid error:", tostring(err))
+                task.wait(0.5)
             end
         end
+
         stopMove(tp)
     end)
+
     if M._core then M._core.info("auto raid", "ON " .. M.config.element) end
 end
+
+-- =========================================================================
+-- SEA EVENTS, SERVER HOP & JOBID JOINER
+-- =========================================================================
 
 function M.teleportEvent()
     local st = spiritTree()
@@ -6393,6 +6639,21 @@ local function decodeJobId(raw)
     return clean
 end
 
+local function firePromptsNear(pos, radius)
+    local n = 0
+    for _, d in ipairs(WS:GetDescendants()) do
+        if d:IsA("ProximityPrompt") then
+            local part = d.Parent
+            local pp = part and part:IsA("BasePart") and part.Position
+            if pp and (pp - pos).Magnitude <= (radius or 30) then
+                pcall(fireprompt, d)
+                n = n + 1
+            end
+        end
+    end
+    return n
+end
+
 function M.pullLevers()
     local h = hrp()
     if not h then return end
@@ -6401,7 +6662,9 @@ function M.pullLevers()
 end
 
 function M.stop()
-    M._raidOn, M._raidClearInit, M._spamJobId = false, false, false
+    M._raidOn = false
+    M._raidClearInit = false
+    M._spamJobId = false
     local combat = M._core and M._core.modules.combat
     local tp = M._core and M._core.modules.teleport
     setCombatAura(combat, false)
@@ -6420,7 +6683,10 @@ function M.init(Core, UI)
                 M._raidClearInit = false
                 Core.info("raid started")
             elseif kind == "Finished" then
-                M._inRaid, M._raidClearInit = false, false
+                M._inRaid = false
+                M._raidClearInit = false
+                M._canBuyChip = true
+                M._waitGoRaid = true
                 local combat = M._core and M._core.modules.combat
                 setCombatAura(combat, false)
                 setClearing(false)
@@ -6447,6 +6713,8 @@ function M.init(Core, UI)
     UI.section(page, "AUTO RAID")
     UI.dropdown(page, "Raid element", "Chọn loại chip Raid muốn đi", M.elements, function(s) M.config.element = s end)
     UI.toggle(page, "Auto Raid", "Tự mua chip, bấm nút vào phòng & dọn sạch 5 đảo", false, function(s) M.setAutoRaid(s) end)
+    UI.toggle(page, "Bring Mob Raid", "Tự gom quái Raid lại một điểm để đánh nhanh", true, function(s) M.config.bringMob = s end)
+    UI.toggle(page, "Auto Load Fruit (Đổi Chip)", "Tự lấy trái rẻ (< 1M) từ kho khi chưa có trái để mua chip", false, function(s) M.config.autoLoadFruit = s end)
     UI.button(page, "Check raid status", "Kiểm tra trạng thái NPC Raid", function()
         local v = M.raidCheck()
         if M._ui then M._ui.notify("Raid check: " .. tostring(v)) end
