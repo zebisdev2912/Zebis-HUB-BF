@@ -1181,7 +1181,7 @@ return UI
 end
 
 __MODULES["teleport"] = function()
--- Teleport: Di chuyển thông minh (Heartbeat Adaptive Stepper, Chọn Bay / Đi Thuyền, Cổng Sea 2/3, Temple/Submerged/Mirror, Bypass TP, LoD Island, Waypoints)
+-- Teleport: Di chuyển thông minh (Heartbeat Adaptive Stepper, Chọn Bay / Đi Thuyền Noclip Cân Bằng, Cổng Sea 2/3, Temple/Submerged/Mirror, Bypass TP, LoD Island, Waypoints)
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -1205,7 +1205,7 @@ TP.tweenSpeed = 325
 TP.boatSpeed = 420
 TP.moveMode = "Bay (Tween)" -- "Bay (Tween)" hoặc "Đi thuyền (Boat)"
 
--- Bộ điều tốc chống giật lùi (Adaptive Speed Cap từ logic B())
+-- Bộ điều tốc chống giật lùi (Adaptive Speed Cap)
 local speedState = {
     cap = 350,
     nextRaise = 0,
@@ -1445,7 +1445,7 @@ local function standUpIfSitting()
 end
 
 -- Bộ di chuyển Heartbeat mượt + tự giảm tốc khi bị giật lùi (từ logic B())
-local function runSmoothStepper(targetPart, goalCF, speed, stopRadius, onDone, isBoat)
+local function runSmoothStepper(targetPart, goalCF, speed, stopRadius, onDone, isBoat, boatModel)
     if not targetPart or typeof(goalCF) ~= "CFrame" then return end
     local char = lp.Character
     local hum = char and char:FindFirstChildOfClass("Humanoid")
@@ -1490,6 +1490,15 @@ local function runSmoothStepper(targetPart, goalCF, speed, stopRadius, onDone, i
         local minSafeSpeed = 160
         local maxStepClamp = isBoat and 70 or 45
 
+        -- Tính góc hướng phẳng cho thuyền để đầu thuyền luôn nhìn thẳng tới đích (không méo ngang/chúi mũi)
+        local function computeBoatCFrame(pos)
+            local flatGoal = Vector3.new(targetPos.X, pos.Y, targetPos.Z)
+            if (flatGoal - pos).Magnitude > 1 then
+                return CFrame.lookAt(pos, flatGoal)
+            end
+            return CFrame.new(pos) * goalCF.Rotation
+        end
+
         while not cancelled do
             local ch = lp.Character
             local hObj = ch and ch:FindFirstChildOfClass("Humanoid")
@@ -1515,7 +1524,6 @@ local function runSmoothStepper(targetPart, goalCF, speed, stopRadius, onDone, i
 
             local maxStep = math.min(math.min(baseSpeed, speedState.cap) * dt, maxStepClamp)
 
-            -- Phát hiện bị kéo giật lùi -> giảm 30% tốc độ trong 3s rồi hồi dần 8% mỗi 1.5s
             if trackAntiLag and prevStepPos and prevActualDist and actualDist > prevActualDist + maxStep then
                 speedState.cap = math.max(speedState.cap * 0.7, minSafeSpeed)
                 speedState.nextRaise = tick() + 3
@@ -1540,19 +1548,39 @@ local function runSmoothStepper(targetPart, goalCF, speed, stopRadius, onDone, i
             end
 
             remDist = (targetPos - curPos).Magnitude
-            if not isBoat then
+
+            if isBoat then
+                local nextCF = computeBoatCFrame(curPos)
+                if boatModel and boatModel.Parent then
+                    -- Dịch chuyển cả khối thuyền đồng bộ bằng PivotTo + CFrame ghế lái để không bị méo đầu/giật khung
+                    local seatOffset = boatModel:GetPivot():ToObjectSpace(targetPart.CFrame)
+                    boatModel:PivotTo(nextCF * seatOffset:Inverse())
+                end
+                targetPart.CFrame = nextCF
+                targetPart.AssemblyLinearVelocity = Vector3.zero
+                targetPart.AssemblyAngularVelocity = Vector3.zero
+            else
                 enableFlightPhysics()
+                targetPart.CFrame = CFrame.new(curPos) * goalCF.Rotation
+                targetPart.AssemblyLinearVelocity = Vector3.zero
+                targetPart.AssemblyAngularVelocity = Vector3.zero
             end
-            targetPart.CFrame = CFrame.new(curPos) * goalCF.Rotation
-            targetPart.AssemblyLinearVelocity = Vector3.zero
-            targetPart.AssemblyAngularVelocity = Vector3.zero
 
             prevStepPos = curPos
             prevActualDist = actualDist
         end
 
         if not cancelled and targetPart.Parent and (targetPos - targetPart.Position).Magnitude <= arriveDist then
-            targetPart.CFrame = goalCF
+            if isBoat then
+                local finalCF = computeBoatCFrame(targetPos)
+                if boatModel and boatModel.Parent then
+                    local seatOffset = boatModel:GetPivot():ToObjectSpace(targetPart.CFrame)
+                    boatModel:PivotTo(finalCF * seatOffset:Inverse())
+                end
+                targetPart.CFrame = finalCF
+            else
+                targetPart.CFrame = goalCF
+            end
             targetPart.AssemblyLinearVelocity = Vector3.zero
             targetPart.AssemblyAngularVelocity = Vector3.zero
         end
@@ -1747,11 +1775,11 @@ function TP.flyTo(target, speed, onDone, exactClose)
         h.CFrame = h.CFrame * CFrame.new(0, 20, 0)
     end
 
-    return runSmoothStepper(h, target, speed or TP.tweenSpeed or 325, 2.5, onDone, false)
+    return runSmoothStepper(h, target, speed or TP.tweenSpeed or 325, 2.5, onDone, false, nil)
 end
 
 -- =========================================================================
--- HỆ THỐNG TỰ ĐỘNG MUA THUYỀN & LÁI THUYỀN BAY ĐẾN ĐÍCH (BOAT FLY)
+-- HỆ THỐNG TỰ ĐỘNG MUA THUYỀN & LÁI THUYỀN BAY XUYÊN VẬT THỂ (BOAT FLY)
 -- =========================================================================
 
 local function findNearestBoatDealerPos()
@@ -1760,7 +1788,6 @@ local function findNearestBoatDealerPos()
 
     local bestPos, bestDist = nil, math.huge
 
-    -- 1. Quét các NPC bán thuyền đang spawn trong Workspace.NPCs
     local npcs = Workspace:FindFirstChild("NPCs")
     if npcs then
         for _, npc in ipairs(npcs:GetChildren()) do
@@ -1777,7 +1804,6 @@ local function findNearestBoatDealerPos()
         end
     end
 
-    -- 2. So sánh thêm với danh sách tọa độ bến cảng cố định của Sea hiện tại
     local list = BOAT_DEALERS[TP.sea()] or {}
     for _, pos in ipairs(list) do
         local d = (pos - h.Position).Magnitude
@@ -1850,7 +1876,6 @@ function TP.boatTo(target, speed, onDone)
     local h = TP.hrp()
     if not h or not target then return end
 
-    -- Nếu đích quá gần (< 450 studs), bay thẳng bằng Heartbeat Stepper luôn
     if (h.Position - target.Position).Magnitude < 450 then
         return TP.flyTo(target, speed, onDone)
     end
@@ -1862,7 +1887,6 @@ function TP.boatTo(target, speed, onDone)
     task.spawn(function()
         local boat, seat = findMyBoat()
 
-        -- Nếu chưa có thuyền hoặc thuyền đang ở quá xa (> 600 studs), đi tới NPC bán thuyền gần nhất
         if not (boat and seat) or (seat.Position - h.Position).Magnitude > 600 then
             local dealerPos = findNearestBoatDealerPos()
             if not dealerPos then
@@ -1886,7 +1910,6 @@ function TP.boatTo(target, speed, onDone)
             return
         end
 
-        -- Bay tới vị trí ghế lái và ngồi vào thuyền
         if not waitFlyTo(seat.CFrame * CFrame.new(0, 2, 0), TP.tweenSpeed, taskId) then
             return
         end
@@ -1903,33 +1926,59 @@ function TP.boatTo(target, speed, onDone)
             return
         end
 
+        -- Khóa trọng lực & giữ cân bằng ngang tuyệt đối cho thuyền (không chúi mũi / không méo đầu)
         local boatBV = Instance.new("BodyVelocity")
         boatBV.Name = "ZebisBoatFloat"
-        boatBV.MaxForce = Vector3.new(1e6, 1e6, 1e6)
+        boatBV.MaxForce = Vector3.new(1e7, 1e7, 1e7)
         boatBV.Velocity = Vector3.zero
         boatBV.Parent = seat
 
+        local boatBG = Instance.new("BodyGyro")
+        boatBG.Name = "ZebisBoatGyro"
+        boatBG.MaxTorque = Vector3.new(1e7, 1e7, 1e7)
+        boatBG.P = 50000
+        boatBG.D = 1000
+        boatBG.CFrame = seat.CFrame
+        boatBG.Parent = seat
+
+        -- Noclip toàn bộ CẢ THUYỀN LẪN NHÂN VẬT để xuyên qua mọi đảo, cây cối, đá ngầm mượt mà
         local boatNoclip = RunService.Stepped:Connect(function()
-            if TP._boatTaskId ~= taskId or not boat or not boat.Parent then return end
-            for _, part in ipairs(boat:GetDescendants()) do
-                if part:IsA("BasePart") and part.CanCollide then
-                    part.CanCollide = false
+            if TP._boatTaskId ~= taskId then return end
+            if boat and boat.Parent then
+                for _, part in ipairs(boat:GetDescendants()) do
+                    if part:IsA("BasePart") then
+                        if part.CanCollide then part.CanCollide = false end
+                        part.AssemblyLinearVelocity = Vector3.zero
+                        part.AssemblyAngularVelocity = Vector3.zero
+                    end
                 end
             end
-            seat.AssemblyLinearVelocity = Vector3.zero
-            seat.AssemblyAngularVelocity = Vector3.zero
+            local chNow = lp.Character
+            if chNow then
+                for _, part in ipairs(chNow:GetDescendants()) do
+                    if part:IsA("BasePart") then
+                        if part.CanCollide then part.CanCollide = false end
+                        part.AssemblyLinearVelocity = Vector3.zero
+                        part.AssemblyAngularVelocity = Vector3.zero
+                    end
+                end
+            end
+            if boatBG and boatBG.Parent and seat then
+                boatBG.CFrame = seat.CFrame
+            end
         end)
 
-        local cruiseY = math.max(35, target.Position.Y)
+        -- Bay thuyền ở độ cao Y >= 120 (cao hơn mặt biển và các mỏm đá thấp)
+        local cruiseY = math.max(120, target.Position.Y + 25)
         local cruiseGoal = CFrame.new(target.Position.X, cruiseY, target.Position.Z)
         local bSpeed = speed or TP.boatSpeed or 420
 
         TP.loadIslandAt(target.Position)
 
         local finished = false
-        runSmoothStepper(seat, cruiseGoal, bSpeed, 6, function()
+        runSmoothStepper(seat, cruiseGoal, bSpeed, 8, function()
             finished = true
-        end, true)
+        end, true, boat)
 
         while not finished and TP._boatTaskId == taskId and seat and seat.Parent do
             task.wait(0.05)
@@ -1937,11 +1986,11 @@ function TP.boatTo(target, speed, onDone)
 
         if boatNoclip then pcall(function() boatNoclip:Disconnect() end) end
         if boatBV and boatBV.Parent then pcall(function() boatBV:Destroy() end) end
+        if boatBG and boatBG.Parent then pcall(function() boatBG:Destroy() end) end
         TP.cleanPhysics()
 
         if TP._boatTaskId ~= taskId then return end
 
-        -- Nhảy khỏi ghế thuyền và hạ cánh chính xác xuống điểm đích bằng Heartbeat Stepper
         local ch2 = lp.Character
         local hum2 = ch2 and ch2:FindFirstChildOfClass("Humanoid")
         if hum2 and hum2.Sit then
@@ -2737,12 +2786,13 @@ return M
 end
 
 __MODULES["farm"] = function()
--- Farm: Safe init (always OFF on script run), instant cancel on toggle OFF, anti-water dive, Lv 1-3000 + Live Spawn Sync + Full AoE Group Attack + Auto English Game UI.
+-- Farm: Safe init (always OFF on script run), instant cancel on toggle OFF, anti-water dive, Lv 1-3000 + Live Spawn Sync + Full AoE Group Attack + Dynamic Skill Selector + Auto English Game UI.
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local CollectionService = game:GetService("CollectionService")
 local LocalizationService = game:GetService("LocalizationService")
+local VirtualInputManager = game:GetService("VirtualInputManager")
 local LP = Players.LocalPlayer
 
 local M = {}
@@ -2754,6 +2804,13 @@ M.config = {
     bring = true,
     bringDistance = 300,
     useSkillsInFarm = false,
+    skills = {
+        Z = true,
+        X = true,
+        C = true,
+        V = true,
+        F = false,
+    },
     equip = true,
     equipType = "Melee",
     equipExactName = "Auto (Theo loại)",
@@ -2769,12 +2826,21 @@ M._bringPos = {}
 M._simTick = 0
 M._bv = nil
 M._farmGen = 0
+M._lastSkillTick = 0
 M._levelToggles = {}
 M._nearestToggles = {}
 M._bossToggles = {}
 M._matToggles = {}
 M._nextIslandToggles = {}
+M._skillPanels = {}
 M.stats = { "Melee", "Defense", "Sword", "Gun", "Blox Fruit" }
+
+local WEAPON_SKILL_KEYS = {
+    ["Melee"] = { "Z", "X", "C" },
+    ["Sword"] = { "Z", "X" },
+    ["Gun"] = { "Z", "X" },
+    ["Blox Fruit"] = { "Z", "X", "C", "V", "F" },
+}
 
 M.sea1 = {
     { id = "BanditQuest1",  tier = 1, level = 1,   mob = "Bandit",              label = "Bandit (Lv 1)" },
@@ -3183,64 +3249,75 @@ local function attachAlignBring(mob, mobName, hum, root)
     ap.Position = M._bringPos[mobName] or root.Position
     ap.Parent = root
 
-    for _, bp in ipairs(mob:GetDescendants()) do
-        if bp:IsA("BasePart") and bp.CanCollide then bp.CanCollide = false end
-    end
-
     task.spawn(function()
         while (M._farmOn or M._nearestOn) and mob.Parent == workspace:FindFirstChild("Enemies") and hum and hum.Health > 0 and root.Parent == mob do
             local targetPos = M._bringPos[mobName]
             if not M.config.bring or not targetPos then break end
             if (targetPos - root.Position).Magnitude <= M.config.bringDistance then
                 if ap.Position ~= targetPos then ap.Position = targetPos end
+                for _, bp in ipairs(mob:GetDescendants()) do
+                    if bp:IsA("BasePart") and bp.CanCollide then bp.CanCollide = false end
+                end
+                -- Ép vị trí cụm quái chồng khít tại tâm để mọi đòn đánh AoE đều trúng 100%
+                if (root.Position - targetPos).Magnitude > 3 then
+                    root.CFrame = CFrame.new(targetPos) * root.CFrame.Rotation
+                end
+                root.AssemblyLinearVelocity = Vector3.zero
+                root.AssemblyAngularVelocity = Vector3.zero
             else
                 break
             end
-            task.wait(0.2)
+            task.wait(0.08)
         end
         M._bringing[mob] = nil
         pcall(function() ap:Destroy(); att0:Destroy() end)
     end)
 end
 
-function M.bringMobsSmart(targetMob, anchorPos)
+function M.bringMobsSmart(targetMob, anchorPos, bringAllTypes)
     if not (M._farmOn or M._nearestOn) then return end
     local root = targetMob and (targetMob:FindFirstChild("HumanoidRootPart") or targetMob.PrimaryPart)
     if not root then return end
-    local name = targetMob.Name
+    local keyName = bringAllTypes and "__NEAREST_ALL__" or targetMob.Name
     claimSimulationRadius(9e9)
 
     local dest = anchorPos or root.Position
-    if not M._bringPos[name] or (dest - M._bringPos[name]).Magnitude > 25 then
-        M._bringPos[name] = dest
+    if not M._bringPos[keyName] or (dest - M._bringPos[keyName]).Magnitude > 25 then
+        M._bringPos[keyName] = dest
     end
 
     local h = hrp()
     local myPos = h and h.Position or dest
-    for _, e in ipairs(M.aliveMobs(name)) do
-        local hum = e:FindFirstChildOfClass("Humanoid")
-        local ep = e:FindFirstChild("HumanoidRootPart") or e.PrimaryPart
-        if hum and ep and (myPos - ep.Position).Magnitude <= M.config.bringDistance then
-            attachAlignBring(e, name, hum, ep)
+    local enemies = workspace:FindFirstChild("Enemies")
+    if not enemies then return end
+
+    for _, e in ipairs(enemies:GetChildren()) do
+        if bringAllTypes or e.Name:lower() == targetMob.Name:lower() then
+            local hum = e:FindFirstChildOfClass("Humanoid")
+            local ep = e:FindFirstChild("HumanoidRootPart") or e.PrimaryPart
+            if hum and hum.Health > 0 and ep and (myPos - ep.Position).Magnitude <= M.config.bringDistance then
+                attachAlignBring(e, keyName, hum, ep)
+            end
         end
     end
 end
 
--- Lấy danh sách tất cả quái đang sống nằm trong tầm đánh AoE (loại bỏ quái ở quá xa gây lỗi packet)
+-- Lấy danh sách tất cả quái đang sống nằm trong tầm đánh AoE (bao gồm cả quái vừa gom tới)
 function M.getClusterMobs(mobName, centerPos, radius)
     local folder = workspace:FindFirstChild("Enemies")
     local list = {}
     if not folder then return list end
     local h = hrp()
     local myPos = h and h.Position
+    local scanRad = math.max(radius or 85, 85)
     for _, e in ipairs(folder:GetChildren()) do
         if not mobName or e.Name:lower() == mobName:lower() then
             local hum = e:FindFirstChildOfClass("Humanoid")
             local part = e:FindFirstChild("HumanoidRootPart") or e.PrimaryPart
             if hum and hum.Health > 0 and part then
-                local dCenter = centerPos and (part.Position - centerPos).Magnitude or 0
-                local dMe = myPos and (part.Position - myPos).Magnitude or 0
-                if dCenter <= radius or dMe <= (radius + 25) then
+                local dCenter = centerPos and (part.Position - centerPos).Magnitude or math.huge
+                local dMe = myPos and (part.Position - myPos).Magnitude or math.huge
+                if dCenter <= scanRad or dMe <= (scanRad + 35) then
                     list[#list + 1] = e
                 end
             end
@@ -3266,31 +3343,35 @@ function M.attackCluster(combat, primaryTarget, clusterList)
     end
 
     if #targets <= 1 then
-        combat.attackOnce(primaryTarget)
+        if combat.attackOnce then combat.attackOnce(primaryTarget) end
         return
     end
 
     local RegisterAttack, RegisterHit = net()
     if not (RegisterAttack and RegisterHit) then
-        for _, m in ipairs(targets) do combat.attackOnce(m) end
+        for _, m in ipairs(targets) do
+            if combat.attackOnce then combat.attackOnce(m) end
+        end
         return
     end
 
     combat._combo = ((combat._combo or 0) % 4) + 1
-    local primaryPart = primaryTarget:FindFirstChild("HumanoidRootPart") or primaryTarget.PrimaryPart
+    local primaryPart = primaryTarget:FindFirstChild("HumanoidRootPart") or primaryTarget:FindFirstChild("Head") or primaryTarget.PrimaryPart
     local extraHits = {}
     for i = 2, #targets do
-        local p = targets[i]:FindFirstChild("HumanoidRootPart") or targets[i].PrimaryPart
+        local p = targets[i]:FindFirstChild("HumanoidRootPart") or targets[i]:FindFirstChild("Head") or targets[i].PrimaryPart
         if p then
             extraHits[#extraHits + 1] = { targets[i], p }
         end
     end
 
+    -- Gửi gói tin đánh nhóm (batch AoE) + xác nhận hit từng mục tiêu phụ để đảm bảo 100% quái trong đám nhận sát thương
     RegisterAttack:FireServer(0.4, combat._combo)
     if primaryPart then
         RegisterHit:FireServer(primaryPart, extraHits, nil, combat.lastHitId)
     end
     for _, pair in ipairs(extraHits) do
+        RegisterAttack:FireServer(0.4, combat._combo)
         RegisterHit:FireServer(pair[2], {}, nil, combat.lastHitId)
     end
 
@@ -3302,6 +3383,60 @@ function M.attackCluster(combat, primaryTarget, clusterList)
         local lc = tool:FindFirstChild("LeftClickRemote")
         if lc then
             pcall(function() lc:FireServer((primaryPart.Position - h.Position).Unit, combat._combo) end)
+        end
+    end
+end
+
+-- Lấy loại vũ khí hiện tại đang cầm hoặc đã chọn để lọc danh sách skill hợp lệ
+function M.getActiveWeaponCategory()
+    local ch = LP.Character
+    local tool = ch and ch:FindFirstChildOfClass("Tool")
+    if tool then
+        local tip = tostring(tool.ToolTip or "")
+        if tip == "Blox Fruit" or tool:FindFirstChild("LeftClickRemote") then
+            return "Blox Fruit"
+        elseif tip == "Sword" then
+            return "Sword"
+        elseif tip == "Gun" then
+            return "Gun"
+        elseif tip == "Melee" then
+            return "Melee"
+        end
+    end
+    return M.config.equipType or "Melee"
+end
+
+-- Tự động tung các skill đã tick chọn theo từng loại vũ khí (Melee: Z/X/C, Sword/Gun: Z/X, Fruit: Z/X/C/V/F)
+function M.castSelectedSkills(targetPos)
+    if not M.config.useSkillsInFarm then return end
+    if (tick() - M._lastSkillTick) < 0.35 then return end
+
+    local ch = LP.Character
+    local tool = ch and ch:FindFirstChildOfClass("Tool")
+    if not tool then return end
+
+    local cat = M.getActiveWeaponCategory()
+    local allowedKeys = WEAPON_SKILL_KEYS[cat] or WEAPON_SKILL_KEYS["Melee"]
+
+    for _, keyName in ipairs(allowedKeys) do
+        if M.config.skills[keyName] then
+            local kc = Enum.KeyCode[keyName]
+            if kc then
+                M._lastSkillTick = tick()
+                -- Gửi MousePos nếu vũ khí có Remote định hướng
+                if targetPos then
+                    local re = tool:FindFirstChild("RemoteEvent")
+                    if re and re:IsA("RemoteEvent") then
+                        pcall(function() re:FireServer(targetPos) end)
+                    end
+                end
+                pcall(function()
+                    VirtualInputManager:SendKeyEvent(true, kc, false, game)
+                    task.wait(0.03)
+                    VirtualInputManager:SendKeyEvent(false, kc, false, game)
+                end)
+                break
+            end
         end
     end
 end
@@ -3626,18 +3761,18 @@ function M._farmStep(combat, teleport, gen)
                 cancelMove(teleport)
             end
             if M.config.bring then
-                M.bringMobsSmart(target, part.Position)
+                M.bringMobsSmart(target, part.Position, false)
             end
         end
         if not M._farmOn or M._farmGen ~= gen then return end
         if M.config.equip then M.equipWeapon() end
 
         local center = (M.config.bring and M._bringPos[q.mob]) or (part and part.Position)
-        local cluster = M.getClusterMobs(q.mob, center, 65)
+        local cluster = M.getClusterMobs(q.mob, center, 85)
         M.attackCluster(combat, target, cluster)
 
-        if M.config.useSkillsInFarm and part and combat.useSkillsSmart then
-            combat.useSkillsSmart(part.Position)
+        if M.config.useSkillsInFarm and center then
+            M.castSelectedSkills(center)
         end
         if combat.config and combat.config.targetPlayers and combat.attackPlayersInRange then
             combat.attackPlayersInRange(combat.config.playerRange)
@@ -3780,7 +3915,7 @@ function M.setNearestFarm(on)
             local target = combat and combat.nearest and combat.nearest(1e9)
             if target and teleport and combat and M._nearestOn and M._farmGen == gen then
                 M._target = target
-                M._mobName = target.Name
+                M._mobName = "__NEAREST_ALL__"
                 local part = target:FindFirstChild("HumanoidRootPart") or target.PrimaryPart
                 local h = hrp()
                 if part and h then
@@ -3789,13 +3924,15 @@ function M.setNearestFarm(on)
                     else
                         cancelMove(teleport)
                     end
-                    if M.config.bring then M.bringMobsSmart(target, part.Position) end
+                    if M.config.bring then M.bringMobsSmart(target, part.Position, true) end
                 end
-                local center = (M.config.bring and M._bringPos[target.Name]) or (part and part.Position)
-                local cluster = M.getClusterMobs(nil, center, 65)
+                local center = (M.config.bring and M._bringPos["__NEAREST_ALL__"]) or (part and part.Position)
+                local cluster = M.getClusterMobs(nil, center, 85)
                 M.attackCluster(combat, target, cluster)
 
-                if M.config.useSkillsInFarm and part and combat.useSkillsSmart then combat.useSkillsSmart(part.Position) end
+                if M.config.useSkillsInFarm and center then
+                    M.castSelectedSkills(center)
+                end
                 if combat.config and combat.config.targetPlayers and combat.attackPlayersInRange then
                     combat.attackPlayersInRange(combat.config.playerRange)
                 end
@@ -3856,8 +3993,10 @@ function M.setBossFarm(on)
                         end
                     end
                     if combat then
-                        combat.attackOnce(target)
-                        if M.config.useSkillsInFarm and part and combat.useSkillsSmart then combat.useSkillsSmart(part.Position) end
+                        if combat.attackOnce then combat.attackOnce(target) end
+                        if M.config.useSkillsInFarm and part then
+                            M.castSelectedSkills(part.Position)
+                        end
                         if combat.config and combat.config.targetPlayers and combat.attackPlayersInRange then
                             combat.attackPlayersInRange(combat.config.playerRange)
                         end
@@ -3920,6 +4059,33 @@ function M.stop()
     if h and h.Anchored then h.Anchored = false end
 end
 
+-- Cập nhật hiển thị bảng chọn skill theo loại vũ khí (Melee: 3, Sword/Gun: 2, Blox Fruit: 5)
+function M.refreshSkillPanels()
+    local cat = M.getActiveWeaponCategory()
+    local allowed = {}
+    for _, k in ipairs(WEAPON_SKILL_KEYS[cat] or WEAPON_SKILL_KEYS["Melee"]) do
+        allowed[k] = true
+    end
+
+    for _, panel in ipairs(M._skillPanels) do
+        if panel.frame then
+            panel.frame.Visible = M.config.useSkillsInFarm
+        end
+        if panel.header then
+            panel.header.Text = ("Chọn chiêu (%s):"):format(cat)
+        end
+        for keyName, btnObj in pairs(panel.buttons or {}) do
+            local show = allowed[keyName] == true
+            if btnObj.btn then
+                btnObj.btn.Visible = show
+            end
+            if btnObj.sync then
+                btnObj.sync()
+            end
+        end
+    end
+end
+
 function M.init(Core, UI)
     M._core, M._ui = Core, UI
     M.stop()
@@ -3969,6 +4135,7 @@ function M.init(Core, UI)
 
     local combat = Core.modules.combat
     local equipToggles = {}
+    local autoSkillToggles = {}
 
     local function syncEquipToggleUI(state)
         M.config.equip = state
@@ -3977,6 +4144,94 @@ function M.init(Core, UI)
                 tg.Set(state)
             end
         end
+    end
+
+    local function syncAutoSkillToggleUI(state)
+        M.config.useSkillsInFarm = state
+        for _, tg in ipairs(autoSkillToggles) do
+            if tg and tg.Get and tg.Get() ~= state then
+                tg.Set(state)
+            end
+        end
+        M.refreshSkillPanels()
+    end
+
+    local function buildSkillSelectorPanel(parentPage)
+        local holder = Instance.new("Frame")
+        holder.Name = "SkillSelectorPanel"
+        holder.Size = UDim2.new(1, 0, 0, 58)
+        holder.BackgroundColor3 = Color3.fromRGB(24, 27, 36)
+        holder.BorderSizePixel = 0
+        holder.Visible = M.config.useSkillsInFarm
+        holder.Parent = parentPage
+
+        local corner = Instance.new("UICorner")
+        corner.CornerRadius = UDim.new(0, 8)
+        corner.Parent = holder
+
+        local stroke = Instance.new("UIStroke")
+        stroke.Color = Color3.fromRGB(52, 58, 76)
+        stroke.Thickness = 1
+        stroke.Parent = holder
+
+        local header = Instance.new("TextLabel")
+        header.Size = UDim2.new(1, -16, 0, 20)
+        header.Position = UDim2.new(0, 10, 0, 4)
+        header.BackgroundTransparency = 1
+        header.Font = Enum.Font.GothamSemibold
+        header.TextSize = 12
+        header.TextColor3 = Color3.fromRGB(200, 210, 230)
+        header.TextXAlignment = Enum.TextXAlignment.Left
+        header.Text = "Chọn chiêu (Melee):"
+        header.Parent = holder
+
+        local row = Instance.new("Frame")
+        row.Size = UDim2.new(1, -16, 0, 26)
+        row.Position = UDim2.new(0, 8, 0, 26)
+        row.BackgroundTransparency = 1
+        row.Parent = holder
+
+        local layout = Instance.new("UIListLayout")
+        layout.FillDirection = Enum.FillDirection.Horizontal
+        layout.Padding = UDim.new(0, 6)
+        layout.VerticalAlignment = Enum.VerticalAlignment.Center
+        layout.Parent = row
+
+        local buttons = {}
+        for _, keyName in ipairs({ "Z", "X", "C", "V", "F" }) do
+            local btn = Instance.new("TextButton")
+            btn.Name = "Skill_" .. keyName
+            btn.Size = UDim2.new(0, 44, 0, 24)
+            btn.Font = Enum.Font.GothamBold
+            btn.TextSize = 12
+            btn.AutoButtonColor = false
+            btn.Parent = row
+
+            local bCorner = Instance.new("UICorner")
+            bCorner.CornerRadius = UDim.new(0, 6)
+            bCorner.Parent = btn
+
+            local function syncBtn()
+                local active = M.config.skills[keyName] == true
+                btn.BackgroundColor3 = active and Color3.fromRGB(58, 134, 255) or Color3.fromRGB(38, 42, 54)
+                btn.TextColor3 = active and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(160, 170, 190)
+                btn.Text = (active and "✓ " or "") .. keyName
+            end
+
+            btn.MouseButton1Click:Connect(function()
+                M.config.skills[keyName] = not M.config.skills[keyName]
+                M.refreshSkillPanels()
+            end)
+
+            syncBtn()
+            buttons[keyName] = { btn = btn, sync = syncBtn }
+        end
+
+        M._skillPanels[#M._skillPanels + 1] = {
+            frame = holder,
+            header = header,
+            buttons = buttons,
+        }
     end
 
     local function buildFarm(page, mobs, bosses, saber, materials)
@@ -4017,9 +4272,12 @@ function M.init(Core, UI)
         UI.numberInput(page, "Bring Distance", "Bán kính tối đa gom quái lại một điểm (studs)", 50, 500, M.config.bringDistance, function(v)
             M.config.bringDistance = v
         end)
-        UI.toggle(page, "Auto skills", "Tự động dùng chiêu vũ khí khi đang farm", M.config.useSkillsInFarm, function(s)
-            M.config.useSkillsInFarm = s
+
+        local skTg = UI.toggle(page, "Auto skills", "Tự động dùng chiêu vũ khí khi đang farm", M.config.useSkillsInFarm, function(s)
+            syncAutoSkillToggleUI(s)
         end)
+        autoSkillToggles[#autoSkillToggles + 1] = skTg
+        buildSkillSelectorPanel(page)
 
         UI.toggle(page, "Auto attack (mobs)", "Tự đánh quái gần nhất (chạy độc lập)", false, function(s)
             if s and M.config.equip then M.equipWeapon() end
@@ -4035,6 +4293,7 @@ function M.init(Core, UI)
             M.config.equipExactName = "Auto (Theo loại)"
             syncEquipToggleUI(true)
             M.equipWeapon(s)
+            M.refreshSkillPanels()
         end)
 
         UI.dropdown(page, "Vũ khí trong túi", "Chọn nhanh vũ khí hiện có trong hành trang", M.getOwnedWeapons(), function(sel)
@@ -4045,6 +4304,7 @@ function M.init(Core, UI)
             else
                 M.equipWeapon(sel)
             end
+            M.refreshSkillPanels()
         end)
 
         local weaponBox = UI.textbox(page, "Hoặc nhập tên vũ khí cụ thể (VD: Sharkman Karate)...")
@@ -4059,6 +4319,7 @@ function M.init(Core, UI)
                 local ok = M.equipWeapon(txt)
                 UI.notify(ok and ("Đã trang bị: " .. txt) or ("Không tìm thấy '" .. txt .. "' trong túi!"))
             end
+            M.refreshSkillPanels()
         end)
 
         local eqToggle = UI.toggle(page, "Tự động cầm vũ khí", "Luôn giữ vũ khí đã chọn khi đang farm", M.config.equip, function(s)
@@ -4105,6 +4366,7 @@ function M.init(Core, UI)
     buildFarm(UI.page("Farm"), M.sea1, M.bosses, true, nil)
     buildFarm(UI.page("Farm 2"), M.sea2, M.bosses2, false, M.sea2materials)
     buildFarm(UI.page("Farm 3"), M.sea3, M.bosses3, false, M.sea3materials)
+    M.refreshSkillPanels()
 
     local mp = UI.page("Farm")
     if mp then
